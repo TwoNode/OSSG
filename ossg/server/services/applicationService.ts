@@ -390,7 +390,7 @@ export async function submitApplication(
   try {
     id = await saveApplication();
   } catch (err) {
-    await releaseHold(applicationId).catch((e) =>
+    await releaseHold(applicationId, { unspent: true }).catch((e) =>
       console.error("Clearance hold not released", applicationId, e)
     );
     throw err;

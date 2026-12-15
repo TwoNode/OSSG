@@ -6,7 +6,9 @@
  *   npx tsx ossg/scripts/reconcile-holds.ts           # list
  *   npx tsx ossg/scripts/reconcile-holds.ts --apply   # release
  *
- * An application is "open" when it is SUBMITTED, QUERIED or APPROVED here.
+ * An application is "open" when it is SUBMITTED, QUERIED or APPROVED here. A
+ * hold whose application was never saved at all gets its payment reference
+ * freed too; one whose application exists here (closed) keeps it spent.
  */
 import "dotenv/config";
 import { prisma } from "@/ossg/host/db";
@@ -27,6 +29,14 @@ async function main() {
     ).map((c) => c.id)
   );
   const orphans = held.filter((h) => !open.has(h.applicationId));
+  const saved = new Set(
+    (
+      await prisma.ossgClearance.findMany({
+        where: { id: { in: orphans.map((o) => o.applicationId) } },
+        select: { id: true },
+      })
+    ).map((c) => c.id)
+  );
   console.log(
     `${held.length} holds in Surfboard, ${orphans.length} without an open application here.`
   );
@@ -34,7 +44,9 @@ async function main() {
     console.log(
       apply ? `releasing ${applicationId}` : `orphan ${applicationId}`
     );
-    if (apply) await releaseHold(applicationId);
+    if (apply) {
+      await releaseHold(applicationId, { unspent: !saved.has(applicationId) });
+    }
   }
   if (orphans.length && !apply)
     console.log("Run again with --apply to release them.");

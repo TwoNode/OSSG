@@ -27,7 +27,7 @@ PostgreSQL + PostGIS database**, and talks to Surfboard over a signed API.
 
 ## Not done: the TwoNode side (a separate pull request there)
 
-1. **Partner API in Surfboard** (`/api/v1/partner/ossg/*`, contract in
+1. **Partner API in Surfboard** (BUILT 2026-12-15 in the TwoNode repository, branch `feat/surfboard-ossg-partner`, `surfboard/clearanceLink/`; 23 tests against Postgres, including real routes signed as OSSG signs; not pushed) (`/api/v1/partner/ossg/*`, contract in
    `ossg/docs/surfboard-link.md`): signature check, plan numbers, surveyors,
    receipts (`checkReceiptPair`), plan reads, file links, the hold table and its
    enforcement on every Surfboard write path (today `planLocks.ts` queries OSSG
@@ -39,7 +39,7 @@ PostgreSQL + PostGIS database**, and talks to Surfboard over a signed API.
    production: PR #656 was never merged, so no data exists there), the host edits
    listed in the old `ossg/README.md` ("Host files that were changed for OSSG"),
    `Platform.OSSG`, `public/OSSG_Logo.png` (Surfboard's MDA screens use it; keep a copy).
-4. **Link-back** (phase 6, built here): Surfboard calls OSSG's `/link` route when a surveyor adds or changes a plan or their SURCON number, and implements `POST /plans/{id}/link` (`ossg/docs/link-back.md`). Surfboard's Certificate of Deposit screens stay where they are; OSSG's landing card opens them from `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`.
+4. **Link-back** (phase 6, built here; Surfboard's half BUILT 2026-12-15 on the same TwoNode branch): Surfboard calls OSSG's `/link` route when a surveyor adds or changes a plan or their SURCON number, and implements `POST /plans/{id}/link` (`ossg/docs/link-back.md`). Surfboard's Certificate of Deposit screens stay where they are; OSSG's landing card opens them from `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`.
 
 ## Not done: running it
 
