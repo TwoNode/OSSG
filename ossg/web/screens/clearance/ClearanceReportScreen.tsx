@@ -93,6 +93,11 @@ function Rows() {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
+                  <p className="mt-1 text-muted-foreground">
+                    {row.linkedPlans === 0
+                      ? "Not linked in Surfboard yet."
+                      : `${row.linkedPlans} of ${row.plans} ${row.plans === 1 ? "plan" : "plans"} linked in Surfboard.`}
+                  </p>
                   {row.allKnownPlans > 0 && (
                     <p className="mt-1 text-amber-800 dark:text-amber-300">
                       {row.allKnownPlans === 1

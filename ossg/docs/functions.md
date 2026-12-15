@@ -18,6 +18,7 @@
 | `documents.ts`          | `DOCUMENT_RULES`, `RECEIPT_RULE`, `ruleProblem`, `ruleMatches`                                                          | Which files are taken                              |
 | `verification.ts`       | `hasReadableText`, `missingNumbers`                                                                                     | Reading a drawing's numbers                        |
 | `clearance.ts`          | `mayClearDirectly`, `missingForApproval`, view types                                                                    | The direct Clearance's rules                       |
+| `linkBack.ts`           | `normalizePlanNumber`, `surconKey`, `notLinked`, `LINK_MESSAGES`                                                        | Rules and messages of link-back                    |
 | `surfboardClearance.ts` | `planProblems`, `layoutProblems`, `applicationFees`, `topUpDue`, `approvalRefusal`, `lockRefuses`, `submissionBlockers` | Rules of a Clearance applied for through Surfboard |
 | `shapeCheck.ts`         | `polygonVertices`, `shapeProblem`, `pillarCoordinates`                                                                  | Checks coordinates against a plan's shape          |
 | `applicationViews.ts`   | view types, `applicationStage`                                                                                          | What the application screens receive               |
@@ -52,6 +53,7 @@
 | `services/clearanceApproval.ts`    | `approveClearance`                                                                                                  | Every number at once                             |
 | `services/clearanceAccess.ts`      | `mustClearDirectly`, `findDraft`, `findReadable`                                                                    | Who may read and change one                      |
 | `services/applicationEvaluate.ts`  | `evaluateApplication`                                                                                               | Checks an application's plans, shapes and fees   |
+| `services/linkBackService.ts`      | `linkSurfboardPlan`                                                                                                 | Link-back of a direct Clearance                  |
 | `services/applicationService.ts`   | `applyOptions`, `previewApplication`, `submitApplication`, `listMine`, `getMine`, `answerQuery`                     | The surveyor's application                       |
 | `services/applicationReview.ts`    | `reviewQueue`, `reviewDetail`, `fileLink`, `approveApplication`, `raiseQuery`, `closeApplication`, `applicationMap` | The officers' side of it                         |
 | `services/applicationView.ts`      | `loadApplication`, `buildDetail`, `toRow`                                                                           | An application as the screens see it             |

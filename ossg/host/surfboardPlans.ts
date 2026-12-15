@@ -161,3 +161,25 @@ export const surveyorHasOpenHolds = async (userId: string) =>
 /** Every application id Surfboard holds plans for (for ossg/scripts/reconcile-holds.ts). */
 export const listHolds = () =>
   callSurfboard<{ applicationId: string }[]>("GET", "/holds");
+
+/**
+ * Link-back (ossg/docs/link-back.md): a plan the surveyor added in Surfboard is
+ * the one the Office cleared directly. Asks Surfboard to mark it CLEARED with
+ * the official numbers, as `completeHold` does for an application, but with no
+ * hold. Surfboard answers 409 if the plan is gone, not the surveyor's, held, or
+ * already cleared, or if another plan holds the number. Safe to repeat.
+ */
+export const markLinked = (input: {
+  planId: string;
+  surveyorUserId: string;
+  clearanceNumber: string;
+  planNumber: string;
+  /** Set only when the corners are the plan's own pillars in order. */
+  pillarLabels: string[] | null;
+}) =>
+  callSurfboard("POST", `/plans/${encodeURIComponent(input.planId)}/link`, {
+    surveyorUserId: input.surveyorUserId,
+    clearanceNumber: input.clearanceNumber,
+    planNumber: input.planNumber,
+    pillarLabels: input.pillarLabels,
+  });

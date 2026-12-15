@@ -347,6 +347,7 @@ export async function getClearance(
         pillarLabels: plan.pillarLabels,
         planNumber: plan.planNumber,
         allKnown: plan.allKnown,
+        linked: plan.surfboardPlanId !== null,
         onMap: parcelOnMap(plan.crs as CrsCode, corners, plan.pillarLabels),
         onImagery: onImagery(plan.crs as CrsCode, corners),
         files: filesOf(plan.id),
@@ -438,7 +439,9 @@ export async function clearanceReport(page: number): Promise<ClearanceReport> {
       skip: (page - 1) * CLEARANCE_PAGE_SIZE,
       take: CLEARANCE_PAGE_SIZE,
       include: {
-        plans: { select: { areaSqm: true, allKnown: true } },
+        plans: {
+          select: { areaSqm: true, allKnown: true, surfboardPlanId: true },
+        },
         files: {
           where: { kind: "RECEIPT" },
           orderBy: { version: "desc" },
@@ -466,6 +469,7 @@ export async function clearanceReport(page: number): Promise<ClearanceReport> {
       chartingFee: r.chartingFee!,
       receipt: r.files[0] ?? null,
       allKnownPlans: r.plans.filter((p) => p.allKnown).length,
+      linkedPlans: r.plans.filter((p) => p.surfboardPlanId).length,
     })),
   };
 }

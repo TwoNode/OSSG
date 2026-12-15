@@ -1,6 +1,5 @@
 "use client";
 import type { ReactNode } from "react";
-import { PlatformNetworkGraphic } from "./PlatformNetworkGraphic";
 
 export type AuthSplitLayoutProps = {
   accent: string;
@@ -14,8 +13,9 @@ export type AuthSplitLayoutProps = {
   notice?: ReactNode;
   /** Rendered below the form card on the left panel. */
   footerNote?: string;
-  /** "mda" swaps the network graphic to a single TwoNode↔MDA node, hiding the other products. */
-  networkVariant?: "default" | "mda";
+  /** Shown large on the coloured panel. */
+  logoSrc: string;
+  logoAlt: string;
   children: ReactNode;
 };
 
@@ -28,7 +28,8 @@ export function AuthSplitLayout({
   description,
   notice,
   footerNote,
-  networkVariant = "default",
+  logoSrc,
+  logoAlt,
   children,
 }: AuthSplitLayoutProps) {
   return (
@@ -43,18 +44,6 @@ export function AuthSplitLayout({
           </p>
         )}
       </div>
-
-      {/* LASG tricolor accent — MDA is a Lagos State government portal, so
-          this reads top-to-bottom as red/gold/green rather than a generic
-          brand stripe. Sits on the seam between the two panels, MDA pages
-          only, at the same breakpoint the right panel itself appears. */}
-      {networkVariant === "mda" && (
-        <div className="hidden lg:flex w-2 shrink-0 flex-col">
-          <div className="flex-1" style={{ background: "#CE1126" }} />
-          <div className="flex-1" style={{ background: "#FCD116" }} />
-          <div className="flex-1" style={{ background: "#007A33" }} />
-        </div>
-      )}
 
       <div
         className="relative hidden lg:flex flex-1 overflow-hidden"
@@ -87,7 +76,7 @@ export function AuthSplitLayout({
           style={{ background: "white", opacity: 0.12 }}
         />
 
-        {/* Subtle radial spotlight behind the network graphic */}
+        {/* Subtle radial spotlight behind the logo */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
@@ -96,13 +85,15 @@ export function AuthSplitLayout({
           }}
         />
 
-        {/* Network graphic and headline text stacked vertically so they never
-            overlap on short viewports (laptops, high-zoom settings). */}
+        {/* Logo and headline text stacked vertically so they never overlap on
+            short viewports (laptops, high-zoom settings). */}
         <div className="relative z-10 flex h-full w-full flex-col">
           <div className="flex-1 min-h-0 flex items-center justify-center p-6 pb-2 xl:p-16 xl:pb-4">
-            <PlatformNetworkGraphic
-              variant={networkVariant}
-              className="max-w-60 lg:max-w-65 xl:max-w-75"
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={logoSrc}
+              alt={logoAlt}
+              className="h-40 w-40 rounded-full bg-white object-contain p-4 shadow-xl xl:h-56 xl:w-56"
             />
           </div>
 

@@ -12,6 +12,8 @@ export default function LoginScreen() {
       accent={colors.green}
       accentDark={colors.dark}
       background={`linear-gradient(135deg, ${colors.deep} 0%, ${colors.green} 100%)`}
+      logoSrc={OSSG_CONFIG.logoPath}
+      logoAlt="Office of the Surveyor-General"
       eyebrow={OSSG_CONFIG.name}
       headline="Office of the State Surveyor-General."
       description="Sign in to receive, review and approve survey applications."

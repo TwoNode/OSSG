@@ -516,4 +516,228 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
     });
     expect(done.finished).toBe(true);
   });
+
+  describe("link-back of a direct Clearance", () => {
+    let link: typeof import("@/ossg/server/services/linkBackService");
+    const NUMBER = "ZL/D/SN/WE/1/3/1";
+
+    beforeAll(async () => {
+      link = await import("@/ossg/server/services/linkBackService");
+    });
+
+    /** A Clearance the Office approved by the direct route, with one plan. */
+    async function cleared(
+      over: {
+        number?: string;
+        surcon?: string;
+        easting?: number;
+        source?: "DIRECT" | "SURFBOARD";
+      } = {}
+    ) {
+      const ward = await prisma.ossgAdminArea.findFirstOrThrow({
+        where: { level: "WARD" },
+      });
+      const easting = over.easting ?? 540000;
+      return prisma.ossgClearance.create({
+        data: {
+          source: over.source ?? "DIRECT",
+          stateId: ward.stateId,
+          status: "APPROVED",
+          number: `LS/CL/${Math.random().toString(16).slice(2, 10).toUpperCase()}`,
+          surconNumber: over.surcon ?? " surcon/r/4471 ",
+          createdById: direct1.id,
+          createdByName: "Chidi Officer",
+          approvedAt: new Date(),
+          plans: {
+            create: {
+              position: 1,
+              propertyType: "PLOT",
+              values: [],
+              crs: "EPSG:26331",
+              corners: square(easting).map(([e, n]) => ({
+                easting: e,
+                northing: n,
+              })),
+              areaSqm: 600,
+              areaId: ward.id,
+              pillarLabels: ["PB1", "PB2", "PB3", "PB4"],
+              planNumber: over.number ?? NUMBER,
+            },
+          },
+        },
+        include: { plans: true },
+      });
+    }
+
+    it("links the plan, writes the numbers and counts as cleared", async () => {
+      const row = await cleared();
+      const mine = await makePlan("zl/d/sn/we/1/3/1 ", 540000);
+      const result = await link.linkSurfboardPlan(userId, mine);
+      expect(result).toEqual({
+        linked: true,
+        clearanceNumber: row.number,
+        planNumber: NUMBER,
+      });
+
+      const plan = fake.plans.get(mine)!;
+      expect(plan.planNumber).toBe(NUMBER);
+      expect(
+        (plan.pillars as { pillarNumber: string }[]).map((p) => p.pillarNumber)
+      ).toEqual(["PB1", "PB2", "PB3", "PB4"]);
+      expect(fake.cleared.has(mine)).toBe(true);
+      const saved = await prisma.ossgClearancePlan.findUniqueOrThrow({
+        where: { id: row.plans[0].id },
+      });
+      expect(saved.surfboardPlanId).toBe(mine);
+      expect(saved.linkedByUserId).toBe(userId);
+      expect(saved.linkedAt).not.toBeNull();
+
+      // It is cleared: locked for display, and a second Clearance is refused.
+      expect((await locks.lockKinds([mine])).get(mine)?.kind).toBe("CLEARED");
+      await expect(
+        apply.previewApplication(userId, input(mine))
+      ).rejects.toThrow();
+
+      // The officer's view and the report say so.
+      const view = await direct.getClearance(direct1, row.id);
+      expect(view.plans[0].linked).toBe(true);
+      expect((await direct.clearanceReport(1)).rows[0].linkedPlans).toBe(1);
+    });
+
+    it("answers again without asking Surfboard twice", async () => {
+      await cleared();
+      const mine = await makePlan(NUMBER, 540000);
+      await link.linkSurfboardPlan(userId, mine);
+      const again = await link.linkSurfboardPlan(userId, mine);
+      expect(again.linked).toBe(true);
+      expect(fake.calls.filter((c) => c === "markLinked")).toHaveLength(1);
+    });
+
+    it("does not link a number that is borrowed or does not fit", async () => {
+      const reason = async (planId: string, who = userId) => {
+        const r = await link.linkSurfboardPlan(who, planId);
+        return r.linked ? "LINKED" : r.reason;
+      };
+      const row = await cleared();
+      const unlinked = async () =>
+        (
+          await prisma.ossgClearancePlan.findUniqueOrThrow({
+            where: { id: row.plans[0].id },
+          })
+        ).surfboardPlanId;
+
+      // Another surveyor's plan with the same number.
+      fake.surveyors.set("surveyor-2", {
+        name: "Femi",
+        email: "femi@ap.test.local",
+        surconNumber: "SURCON/R/9999",
+      });
+      const borrowed = await makePlan(NUMBER, 540000, "surveyor-2");
+      expect(await reason(borrowed, "surveyor-2")).toBe("SURVEYOR_MISMATCH");
+
+      // The right surveyor, but no SURCON number on the account (a placeholder counts as none).
+      fake.surveyors.set(userId, {
+        name: "Sade",
+        email: EMAIL,
+        surconNumber: null,
+      });
+      const mine = await makePlan(NUMBER, 540000);
+      expect(await reason(mine)).toBe("NO_SURCON");
+      fake.surveyors.set(userId, {
+        name: "Sade",
+        email: EMAIL,
+        surconNumber: SURCON,
+      });
+
+      // The same number on a different shape.
+      const elsewhere = await makePlan(NUMBER, 540500);
+      expect(await reason(elsewhere)).toBe("SHAPE_MISMATCH");
+
+      // No number, a number nobody cleared, someone else's plan, a deleted plan.
+      const blank = await makePlan(" ", 540000);
+      expect(await reason(blank)).toBe("NO_PLAN_NUMBER");
+      const unknown = await makePlan("ZL/D/SN/WE/9/9/9", 540000);
+      expect(await reason(unknown)).toBe("NOT_FOUND");
+      expect(await reason(mine, "surveyor-2")).toBe("PLAN_UNAVAILABLE");
+      fake.plans.get(unknown)!.deleted = true;
+      expect(await reason(unknown)).toBe("PLAN_UNAVAILABLE");
+
+      expect(await unlinked()).toBeNull();
+      expect(fake.calls).not.toContain("markLinked");
+    });
+
+    it("never links a number cleared through Surfboard", async () => {
+      await cleared({ source: "SURFBOARD" });
+      const mine = await makePlan(NUMBER, 540000);
+      const result = await link.linkSurfboardPlan(userId, mine);
+      expect(result).toMatchObject({ linked: false, reason: "NOT_FOUND" });
+    });
+
+    it("links once when the same plan is asked twice at the same time", async () => {
+      const row = await cleared();
+      const mine = await makePlan(NUMBER, 540000);
+      const results = await Promise.all([
+        link.linkSurfboardPlan(userId, mine),
+        link.linkSurfboardPlan(userId, mine),
+      ]);
+      expect(results.every((r) => r.linked)).toBe(true);
+      expect(fake.calls.filter((c) => c === "markLinked")).toHaveLength(1);
+      const saved = await prisma.ossgClearancePlan.findUniqueOrThrow({
+        where: { id: row.plans[0].id },
+      });
+      expect(saved.surfboardPlanId).toBe(mine);
+    });
+
+    it("keeps a linked plan for the first Surfboard plan that claimed it", async () => {
+      const row = await cleared();
+      const first = await makePlan(NUMBER, 540000);
+      await link.linkSurfboardPlan(userId, first);
+      // A second plan with the number cannot exist in Surfboard; if one did, it finds the plan taken.
+      fake.plans.get(first)!.planNumber = "CHANGED/1";
+      const second = await makePlan(NUMBER, 540000);
+      expect(await link.linkSurfboardPlan(userId, second)).toMatchObject({
+        linked: false,
+        reason: "ALREADY_LINKED",
+      });
+      expect(
+        (
+          await prisma.ossgClearancePlan.findUniqueOrThrow({
+            where: { id: row.plans[0].id },
+          })
+        ).surfboardPlanId
+      ).toBe(first);
+    });
+
+    it("saves nothing when Surfboard refuses or does not answer", async () => {
+      const row = await cleared();
+      const mine = await makePlan(NUMBER, 540000);
+      const saved = () =>
+        prisma.ossgClearancePlan.findUniqueOrThrow({
+          where: { id: row.plans[0].id },
+        });
+
+      // Not answering: the error goes up and the claim is rolled back.
+      fake.failNext = "markLinked";
+      await expect(link.linkSurfboardPlan(userId, mine)).rejects.toThrow();
+      expect((await saved()).surfboardPlanId).toBeNull();
+
+      // Refusing (the plan is held in an application): an answer, not an error.
+      fake.holds.set("app-x", {
+        applicationId: "app-x",
+        surveyorUserId: userId,
+        layoutPlanId: layoutId,
+        planIds: [mine],
+        rrrs: [],
+        state: "SUBMITTED",
+        completed: false,
+      });
+      const refused = await link.linkSurfboardPlan(userId, mine);
+      expect(refused).toMatchObject({ linked: false, reason: "REFUSED" });
+      expect((await saved()).surfboardPlanId).toBeNull();
+
+      // Asking again once it is free goes through.
+      fake.holds.clear();
+      expect((await link.linkSurfboardPlan(userId, mine)).linked).toBe(true);
+    });
+  });
 });

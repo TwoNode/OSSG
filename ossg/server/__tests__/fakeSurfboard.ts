@@ -33,12 +33,16 @@ export const fake = {
   /** What the receipt check answers next. */
   receipt: { rrr: "RRR-1", amount: 0 },
   /** Set to make the next call of this name fail, to test the compensation. */
-  failNext: null as null | "holdPlans" | "completeHold" | "releaseHold",
+  failNext: null as
+    null | "holdPlans" | "completeHold" | "releaseHold" | "markLinked",
+  /** Plans marked CLEARED by a link-back (a plan cleared by a hold is in `holds`). */
+  cleared: new Set<string>(),
   calls: [] as string[],
 
   reset() {
     this.plans.clear();
     this.holds.clear();
+    this.cleared.clear();
     this.surveyors.clear();
     this.spentRrrs.clear();
     this.receipt = { rrr: "RRR-1", amount: 0 };
@@ -51,7 +55,7 @@ export const fake = {
   },
 };
 
-const failIf = (name: "holdPlans" | "completeHold" | "releaseHold") => {
+const failIf = (name: NonNullable<typeof fake.failNext>) => {
   if (fake.failNext === name) {
     fake.failNext = null;
     throw new Error(`${name} failed`);
@@ -167,6 +171,44 @@ export const surfboardPlansModule = {
     }
     hold.completed = true;
     return previous;
+  },
+
+  markLinked: async (input: {
+    planId: string;
+    surveyorUserId: string;
+    clearanceNumber: string;
+    planNumber: string;
+    pillarLabels: string[] | null;
+  }) => {
+    fake.calls.push("markLinked");
+    failIf("markLinked");
+    const plan = fake.plans.get(input.planId);
+    if (!plan || plan.deleted || plan.ownerId !== input.surveyorUserId) {
+      throw new ConflictError("This plan is not yours any more.");
+    }
+    if (
+      fake.cleared.has(plan.id) ||
+      [...fake.holds.values()].some((h) => h.planIds.includes(plan.id))
+    ) {
+      throw new ConflictError("This plan already has a Clearance.");
+    }
+    if (
+      [...fake.plans.values()].some(
+        (p) => p.id !== plan.id && p.planNumber === input.planNumber
+      )
+    ) {
+      throw new ConflictError(
+        `Another Surfboard plan already holds the number ${input.planNumber}.`
+      );
+    }
+    plan.planNumber = input.planNumber;
+    if (input.pillarLabels && Array.isArray(plan.pillars)) {
+      plan.pillars = (plan.pillars as object[]).map((p, i) => ({
+        ...p,
+        pillarNumber: input.pillarLabels![i],
+      }));
+    }
+    fake.cleared.add(plan.id);
   },
 
   surveyorHasOpenHolds: async (userId: string) =>

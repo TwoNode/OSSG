@@ -9,6 +9,21 @@ import { strongestLock, type LockKind } from "@/ossg/domain/surfboardClearance";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
+/**
+ * A Surfboard plan has a Clearance of its own when it is in an application that
+ * is under way or approved, or when a plan cleared by the direct route was
+ * linked to it (ossg/docs/link-back.md): that one is done, and counts the same.
+ */
+const inApplicationOrLinked: Prisma.OssgClearanceWhereInput = {
+  OR: [
+    {
+      source: "SURFBOARD",
+      status: { in: ["SUBMITTED", "QUERIED", "APPROVED"] },
+    },
+    { source: "DIRECT", status: "APPROVED" },
+  ],
+};
+
 const named = (snapshot: unknown): string | null => {
   const number = (snapshot as { planNumber?: unknown } | null)?.planNumber;
   return typeof number === "string" && number ? number : null;
@@ -24,10 +39,7 @@ export async function lockKinds(
     db.ossgClearancePlan.findMany({
       where: {
         surfboardPlanId: { in: planIds },
-        clearance: {
-          source: "SURFBOARD",
-          status: { in: ["SUBMITTED", "QUERIED", "APPROVED"] },
-        },
+        clearance: inApplicationOrLinked,
       },
       select: {
         surfboardPlanId: true,
@@ -86,8 +98,7 @@ export async function clearanceOfPlans(
     where: {
       surfboardPlanId: { in: planIds },
       clearance: {
-        source: "SURFBOARD",
-        status: { in: ["SUBMITTED", "QUERIED", "APPROVED"] },
+        ...inApplicationOrLinked,
         ...(except ? { id: { not: except } } : {}),
       },
     },

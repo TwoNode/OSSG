@@ -39,7 +39,7 @@ PostgreSQL + PostGIS database**, and talks to Surfboard over a signed API.
    production: PR #656 was never merged, so no data exists there), the host edits
    listed in the old `ossg/README.md` ("Host files that were changed for OSSG"),
    `Platform.OSSG`, `public/OSSG_Logo.png` (Surfboard's MDA screens use it; keep a copy).
-4. Surfboard's **Certificate of Deposit link back** (phase 6) points at OSSG's new address.
+4. **Link-back** (phase 6, built here): Surfboard calls OSSG's `/link` route when a surveyor adds or changes a plan or their SURCON number, and implements `POST /plans/{id}/link` (`ossg/docs/link-back.md`). Surfboard's Certificate of Deposit screens stay where they are; OSSG's landing card opens them from `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`.
 
 ## Not done: running it
 

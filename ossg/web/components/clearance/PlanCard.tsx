@@ -66,6 +66,11 @@ export function PlanCard({
           {plan.planNumber}
         </p>
       )}
+      {plan.linked && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          The surveyor has linked this plan in Surfboard.
+        </p>
+      )}
       <PlanSketch
         corners={plan.corners}
         labels={plan.pillarLabels.length ? plan.pillarLabels : undefined}

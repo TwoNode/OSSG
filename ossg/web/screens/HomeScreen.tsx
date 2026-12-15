@@ -3,10 +3,16 @@
 import { Card } from "@/ossg/host/web/ui";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, FileBadge, Landmark, Ruler, Undo2 } from "lucide-react";
+import {
+  ArrowRight,
+  ExternalLink,
+  FileBadge,
+  Landmark,
+  Ruler,
+  Undo2,
+} from "lucide-react";
 import { useMe } from "@/ossg/web/session";
 import { mayClearDirectly } from "@/ossg/domain/clearance";
-import { OSSG_CONFIG } from "@/ossg/domain/config";
 import { OSSG_ROLE_LABELS, OSSG_SERVICES } from "@/ossg/domain/roles";
 
 const ICONS = {
@@ -15,6 +21,14 @@ const ICONS = {
   regularization: Landmark,
   revocation: Undo2,
 };
+
+/**
+ * Certificate of Deposit stays on Surfboard's MDA screens, a different site: its
+ * address is set for each deployment (`.env.example`). Without it the card says
+ * so instead of linking to nothing.
+ */
+const CERTIFICATE_OF_DEPOSIT_URL =
+  process.env.NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL || null;
 
 const greetingFor = (hour: number) =>
   hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -58,7 +72,7 @@ export default function HomeScreen() {
             const Icon = ICONS[service.id];
             const href =
               service.id === "certificate-of-deposit"
-                ? OSSG_CONFIG.certificateOfDepositPath
+                ? CERTIFICATE_OF_DEPOSIT_URL
                 : service.id === "regularization"
                   ? "/ossg/regularization"
                   : service.id === "revocation"
@@ -79,7 +93,9 @@ export default function HomeScreen() {
                   <span className="block font-semibold">{service.title}</span>
                   <span className="mt-1 block text-sm text-muted-foreground">
                     {service.id === "certificate-of-deposit"
-                      ? "Opens the existing Certificate of Deposit screens."
+                      ? href
+                        ? "Opens the Certificate of Deposit screens in Surfboard, in a new tab."
+                        : "The address of the Certificate of Deposit screens is not set up yet."
                       : !href
                         ? "Not built yet."
                         : service.id === "clearance"
@@ -91,12 +107,25 @@ export default function HomeScreen() {
                             : "Plans from the Zonal Officer to signature."}
                   </span>
                 </span>
-                {href && <ArrowRight className="h-5 w-5 shrink-0" />}
+                {href &&
+                  (service.id === "certificate-of-deposit" ? (
+                    <ExternalLink className="h-5 w-5 shrink-0" />
+                  ) : (
+                    <ArrowRight className="h-5 w-5 shrink-0" />
+                  ))}
               </Card>
             );
             return (
               <li key={service.id}>
-                {href ? <Link href={href}>{card}</Link> : card}
+                {!href ? (
+                  card
+                ) : service.id === "certificate-of-deposit" ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    {card}
+                  </a>
+                ) : (
+                  <Link href={href}>{card}</Link>
+                )}
               </li>
             );
           })}

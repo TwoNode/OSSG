@@ -100,6 +100,8 @@ export type ClearancePlanView = {
   pillarLabels: string[];
   planNumber: string | null;
   allKnown: boolean;
+  /** The surveyor's Surfboard plan was linked to this one (ossg/docs/link-back.md). */
+  linked: boolean;
   onMap: ParcelOnMap & { ring: LonLat[] };
   /** The corners where they fall on Google's imagery, not closed. */
   onImagery: LonLat[];
@@ -157,6 +159,8 @@ export type ClearanceReportRow = {
   receipt: { id: string; fileName: string } | null;
   /** Plans whose every corner already had a number. */
   allKnownPlans: number;
+  /** Plans the surveyor has linked in Surfboard. */
+  linkedPlans: number;
 };
 
 export type ClearanceReport = {

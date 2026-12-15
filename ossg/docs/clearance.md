@@ -66,9 +66,12 @@ Change any of these by saying so.
   It is not printed on the result sheet.
 - Every approved direct Clearance is readable by all direct-route officers.
 
+## Linking to Surfboard
+
+A surveyor who later adds the plan in Surfboard is linked to it by [`link-back.md`](link-back.md).
+
 ## Not here yet
 
 - A Clearance map viewer: each plan has Show map; the viewer of all Clearance
   plans comes with phase 5.
-- Linking a direct Clearance to the surveyor's plan in Surfboard (phase 6).
 - Emailing the surveyor: the officer prints the result sheet.

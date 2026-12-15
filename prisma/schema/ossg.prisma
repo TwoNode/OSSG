@@ -558,6 +558,12 @@ model OssgClearancePlan {
   /// The number the surveyor had typed, kept when the official one replaces it.
   previousPlanNumber String?
 
+  /// A direct Clearance plan linked to the plan the surveyor later added in
+  /// Surfboard (`surfboardPlanId` then names it): when, and the Surfboard account
+  /// that asked. See ossg/docs/link-back.md.
+  linkedAt       DateTime?
+  linkedByUserId String?
+
   files OssgClearanceFile[]
 
   createdAt DateTime @default(now())
