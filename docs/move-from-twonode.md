@@ -32,8 +32,7 @@ PostgreSQL + PostGIS database**, and talks to Surfboard over a signed API.
    receipts (`checkReceiptPair`), plan reads, file links, the hold table and its
    enforcement on every Surfboard write path (today `planLocks.ts` queries OSSG
    tables, which no longer exist there), `OPEN_CLEARANCE` from its own holds.
-2. **Surfboard's surveyor pages** (`/surfboard/dashboard/clearance/*`) calling a
-   thin Surfboard route that signs and forwards to OSSG's partner routes.
+2. **Surfboard's surveyor pages** (BUILT 2026-12-15 in the TwoNode repository, branch `feat/surfboard-clearance-pages`: `/surfboard/dashboard/clearance/*` and six routes under `/api/v1/surfboard/clearance/*` that check the session, CSRF and subscription, then sign and forward to OSSG's partner routes). Run for real once, with both products on local Postgres databases: list, options (OSSG calling Surfboard's partner API back), preview refusals, a bad body, and Surfboard's call to `/link` all answered correctly. A full submit (receipts, the hold, approval) was **not** run for real: it needs the Office's settings and a real Remita receipt. The pages have no map or corner sketch yet.
 3. **Remove OSSG from TwoNode**: `ossg/`, `app/(projects)/(ossg)`, `app/api/v1/ossg`,
    `prisma/schema/ossg.prisma` and its migrations (not yet on staging or
    production: PR #656 was never merged, so no data exists there), the host edits
@@ -43,7 +42,7 @@ PostgreSQL + PostGIS database**, and talks to Surfboard over a signed API.
 
 ## Not done: running it
 
-- No GitHub repository exists yet; nothing is pushed.
+- The repository exists (TwoNode/OSSG, private).
 - No deployment: pick the host (Vercel project or other), set the variables in
   `.env.example`, point a domain at it, run `npx prisma migrate deploy`, then
   `npm run create-super-admin`.
