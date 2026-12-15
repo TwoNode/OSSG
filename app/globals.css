@@ -1,0 +1,607 @@
+@import "tailwindcss";
+/* @tailwind base;
+@tailwind components;
+@tailwind utilities; */
+/* Class-based dark mode (matches tailwind.config.ts's darkMode: "class") —
+   was previously `@variant dark (false);`, which silently disabled every
+   `dark:` utility in the app. Toggled via hooks/useTheme.tsx adding/removing
+   `.dark` on <html>, not the OS media query, so color-scheme below follows
+   the class rather than prefers-color-scheme. */
+@variant dark (&:where(.dark, .dark *));
+
+/* ===================================
+   Design tokens (Phase 6 — design-system rebuild)
+
+   Tailwind v4 note: there is no `@config` directive anywhere in this repo,
+   so tailwind.config.ts's `theme.extend` is NOT read by the build at all
+   (verified: its keyframes/utilities never appear in compiled output).
+   New tokens/utilities must be declared here via `@theme`, not in the
+   .ts config.
+
+   Two layers:
+   - Shared semantic tokens (background/foreground/surface/border/status
+     colors) — same names, different values per theme, flipped by `.dark`.
+     These back shadcn `ui/*` primitives and anything that isn't
+     brand-colored.
+   - Per-product brand tokens, scoped under `[data-product="surfboard|reva|gbc"]`
+     (set on each product's root layout). Values mirror the corresponding
+     `*_COLORS` TS file — those files stay the source of truth for
+     PDF/canvas rendering, which can't read CSS vars, so keep both in sync
+     if a brand color changes.
+   =================================== */
+@theme {
+  --color-background: #ffffff;
+  --color-foreground: #0f172a;
+  --color-surface: #f8fafc;
+  --color-surface-muted: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-muted-foreground: #64748b;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-info: #0284c7;
+
+  /* Fallback brand tokens for anything rendered outside a [data-product]
+     subtree — mirrors surfboard/colors.ts. Every product layout should set
+     data-product so these get overridden below. */
+  --color-brand-primary: #2563eb;
+  --color-brand-primary-dark: #1d4ed8;
+  --color-brand-primary-light: #3b82f6;
+  --color-brand-secondary: #0284c7;
+  --color-brand-accent: #4f46e5;
+
+  --background-image-grid: url("/grid.svg");
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Dark theme leans on borders + slightly-lighter surfaces for
+     separation instead of drop-shadows (shadows read as noise on dark
+     backgrounds) — keep that in mind when styling cards/panels. */
+  --color-background: #0b1120;
+  --color-foreground: #f1f5f9;
+  --color-surface: #111827;
+  --color-surface-muted: #1e293b;
+  --color-border: #334155;
+  --color-muted-foreground: #94a3b8;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #f87171;
+  --color-info: #38bdf8;
+}
+
+/* Brand tokens — mirrors surfboard/colors.ts's SURFBOARD_COLORS */
+[data-product="surfboard"] {
+  --color-brand-primary: #2563eb;
+  --color-brand-primary-dark: #1d4ed8;
+  --color-brand-primary-light: #3b82f6;
+  --color-brand-secondary: #0284c7;
+  --color-brand-accent: #4f46e5;
+}
+
+/* Brand tokens — mirrors surfboard/mdaColors.ts's MDA_COLORS (a re-export
+   of gbc/colors.ts's GBC_COLORS; MDA intentionally shares GBC's theme). */
+[data-product="surfboard-mda"] {
+  --color-brand-primary: #7c3aed;
+  --color-brand-primary-dark: #5b21b6;
+  --color-brand-primary-light: #a78bfa;
+  --color-brand-secondary: #ec4899;
+  --color-brand-accent: #ec4899;
+}
+
+/* Brand tokens — mirrors reva/colors.ts's REVA_COLORS.
+   REVA's file shape differs from the other two products: primary.main
+   (#032740) is a dark ink used for headers/sidebars, not a mid-tone brand
+   color, so it maps to brand-primary-dark here; primary.light (#008cff) is
+   the vivid blue actually used for CTAs/accents in the UI, so it maps to
+   brand-primary. */
+[data-product="reva"] {
+  --color-brand-primary: #008cff;
+  --color-brand-primary-dark: #032740;
+  --color-brand-primary-light: #00bfff;
+  --color-brand-secondary: #1e40af;
+  --color-brand-accent: #3b82f6;
+}
+
+/* Brand tokens — mirrors gbc/colors.ts's GBC_COLORS */
+[data-product="gbc"] {
+  --color-brand-primary: #7c3aed;
+  --color-brand-primary-dark: #5b21b6;
+  --color-brand-primary-light: #a78bfa;
+  --color-brand-secondary: #ec4899;
+  --color-brand-accent: #ec4899;
+}
+
+/* /v2 marketing site — its own neutral editorial palette, deliberately NOT
+   any product's brand color (the site sits above Surfboard/REVA/GBC, so none
+   of their colors should dominate it). Product accents are read directly off
+   the [data-product="…"] tokens above wherever /v2 links out to a specific
+   product. Scoped under [data-site="v2"] set on app/v2/layout.tsx's root. */
+/* /v2 marketing site — "18. Nodes" design system tokens & kinetic motions */
+[data-site="v2"] {
+  --n-bg: #faf9f6;
+  --n-paper: #ffffff;
+  --n-ink: #11101e;
+  --n-ink-2: #48455e;
+  --n-mute: #767490;
+  --n-line: #e6e4f0;
+  --n-line-bright: #d4d0e6;
+  --n-coral: #ff4d6d;
+  --n-coral-glow: rgba(255, 77, 109, 0.35);
+  --n-violet: #6a4cff;
+  --n-teal: #0fb5a6;
+
+  --v2-bg: var(--n-bg);
+  --v2-fg: var(--n-ink);
+  --v2-muted: var(--n-mute);
+  --v2-surface: var(--n-paper);
+  --v2-border: var(--n-line);
+  --v2-accent: var(--n-coral);
+}
+
+[data-site="v2"].dark {
+  --n-bg: #0f0e18;
+  --n-paper: #161524;
+  --n-ink: #f5f4fb;
+  --n-ink-2: #b8b5d0;
+  --n-mute: #827e9f;
+  --n-line: #29273c;
+  --n-line-bright: #3c3957;
+  --n-coral: #ff5b78;
+  --n-coral-glow: rgba(255, 91, 120, 0.45);
+  --n-violet: #7e63ff;
+  --n-teal: #14d6c4;
+
+  --v2-bg: var(--n-bg);
+  --v2-fg: var(--n-ink);
+  --v2-muted: var(--n-mute);
+  --v2-surface: var(--n-paper);
+  --v2-border: var(--n-line);
+  --v2-accent: var(--n-coral);
+}
+
+/* Kinetic motion keyframes for V2 Nodes */
+@keyframes ndp {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.18;
+  }
+}
+
+@keyframes nd-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nd-packet-drift {
+  0% {
+    stroke-dashoffset: 240;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nd-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes nd-shimmer-beam {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+@keyframes nd-inward-stream {
+  0% {
+    stroke-dashoffset: 60;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nd-triangle-flow {
+  0% {
+    stroke-dashoffset: 400;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Import Bricolage Grotesque font */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-ExtraLight.ttf") format("truetype");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-Light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-ExtraBold.ttf") format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-bricolage: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+
+  font-size: 15px;
+  font-optical-sizing: auto;
+  font-weight: 500;
+  font-style: normal;
+  font-family: var(--font-bricolage);
+
+  --shadow: 0px 33.50785446166992px 67.01570892333984px 0px
+    rgba(162, 169, 192, 0.15);
+  box-sizing: border-box;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+*,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+div,
+small,
+span,
+b,
+i,
+code {
+  font-family: var(--font-bricolage);
+}
+
+html,
+body {
+  box-sizing: border-box;
+}
+
+/* ===================================
+   Custom Scrollbar Styling
+   Premium, modern scrollbar design
+   =================================== */
+
+/* Scrollbar Variables */
+:root {
+  --scrollbar-track: rgba(0, 31, 63, 0.1);
+  --scrollbar-track-hover: rgba(0, 31, 63, 0.15);
+  --scrollbar-thumb: linear-gradient(
+    180deg,
+    #0ea5e9 0%,
+    #0284c7 50%,
+    #0369a1 100%
+  );
+  --scrollbar-thumb-hover: linear-gradient(
+    180deg,
+    #38bdf8 0%,
+    #0ea5e9 50%,
+    #0284c7 100%
+  );
+  --scrollbar-thumb-active: linear-gradient(
+    180deg,
+    #7dd3fc 0%,
+    #38bdf8 50%,
+    #0ea5e9 100%
+  );
+  --scrollbar-width: 8px;
+  --scrollbar-width-thin: 6px;
+  --scrollbar-radius: 10px;
+}
+
+/* Firefox Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #0ea5e9 rgba(0, 31, 63, 0.1);
+}
+
+/* Webkit Scrollbar - Base styles for all elements */
+*::-webkit-scrollbar {
+  width: var(--scrollbar-width);
+  height: var(--scrollbar-width);
+}
+
+/* Scrollbar Track - Vertical & Horizontal */
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+  border-radius: var(--scrollbar-radius);
+  margin: 4px;
+}
+
+*::-webkit-scrollbar-track:hover {
+  background: var(--scrollbar-track-hover);
+}
+
+/* Scrollbar Thumb - The draggable handle */
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--scrollbar-radius);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: all 0.3s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  border-radius: var(--scrollbar-radius);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  box-shadow: 0 0 10px rgba(14, 165, 233, 0.4);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-active);
+  border-radius: var(--scrollbar-radius);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Scrollbar Corner - Where vertical and horizontal meet */
+*::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+  border-radius: var(--scrollbar-radius);
+}
+
+/* Body specific scrollbar - Slightly wider for main page */
+body::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+body::-webkit-scrollbar-track {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 31, 63, 0.05) 0%,
+    rgba(0, 31, 63, 0.1) 100%
+  );
+  border-radius: 0;
+}
+
+body::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%);
+  border-radius: 6px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background-clip: padding-box;
+}
+
+body::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 50%, #0284c7 100%);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background-clip: padding-box;
+  box-shadow: 0 0 15px rgba(14, 165, 233, 0.5);
+}
+
+body::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 50%, #0ea5e9 100%);
+  border: 2px solid rgba(255, 255, 255, 1);
+  background-clip: padding-box;
+}
+
+/* Thin scrollbar variant for smaller containers */
+.scrollbar-thin::-webkit-scrollbar {
+  width: var(--scrollbar-width-thin);
+  height: var(--scrollbar-width-thin);
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  border-width: 1px;
+}
+
+/* Hide scrollbar but keep functionality */
+.scrollbar-hidden::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+/* Auto-hide scrollbar - shows on hover */
+.scrollbar-auto-hide::-webkit-scrollbar-thumb {
+  background: transparent;
+  transition: background 0.3s ease;
+}
+
+.scrollbar-auto-hide:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+}
+
+/* Dark theme scrollbar variant */
+.scrollbar-dark::-webkit-scrollbar-track {
+  background: rgba(30, 41, 59, 0.5);
+}
+
+.scrollbar-dark::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #64748b 0%, #475569 50%, #334155 100%);
+}
+
+.scrollbar-dark::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #94a3b8 0%, #64748b 50%, #475569 100%);
+}
+
+/* Smooth scroll for all scrollable elements */
+.scroll-smooth {
+  scroll-behavior: smooth;
+}
+
+.heroImg {
+  background:
+    linear-gradient(0deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.6) 100%),
+    url(/heroBg.png) lightgray 50% / cover no-repeat;
+}
+
+.mywrapper {
+  @apply px-[3%] md:px-[4%] lg:px-[8%] w-full max-w-full;
+}
+
+.bord {
+  @apply border-sky-800 border-8;
+}
+
+.RevolutionizingBg {
+  background: url(/RevolutionizingBg.png);
+}
+
+.belovedClientBg {
+  background: url(/belovedclientBg.png) lightgray 50% / cover no-repeat;
+}
+
+/* .debuger {
+  outline: 5px solid red;
+  outline-offset: -3px;
+}
+
+.debuger > * {
+  outline: 8px solid yellow;
+  outline-offset: -6px;
+} */
+@keyframes glowPulse {
+  0% {
+    text-shadow:
+      0 0 5px #1e3a8a,
+      0 0 10px #0ea5e9,
+      0 0 15px #fde68a;
+    color: #1e3a8a;
+  }
+  50% {
+    text-shadow:
+      0 0 10px #1e3a8a,
+      0 0 20px #0ea5e9,
+      0 0 30px #fde68a;
+    color: #0ea5e9;
+  }
+  100% {
+    text-shadow:
+      0 0 5px #1e3a8a,
+      0 0 10px #0ea5e9,
+      0 0 15px #fde68a;
+    color: #1e3a8a;
+  }
+}
+
+.glow-link {
+  animation: glowPulse 2s ease-in-out infinite;
+  transition: all 0.3s ease;
+}
+
+.glow-link:hover,
+.glow-link:active,
+.glow-link:focus,
+.glow-link:focus-visible {
+  animation: none;
+  text-shadow:
+    0 0 12px #1e3a8a,
+    0 0 24px #0ea5e9,
+    0 0 36px #fde68a;
+  color: #0ea5e9;
+}
+
+/* Blob animations for contact page */
+@keyframes blob {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(30px, -50px) scale(1.1);
+  }
+  66% {
+    transform: translate(-20px, 20px) scale(0.9);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+.animate-blob {
+  animation: blob 7s infinite;
+}
+
+.animation-delay-2000 {
+  animation-delay: 2s;
+}
+
+.animation-delay-4000 {
+  animation-delay: 4s;
+}
+
+@layer utilities {
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+}

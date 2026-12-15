@@ -1,0 +1,76 @@
+/** Running the check on a plan\u2019s newest PDF and keeping the result. */
+import { prisma } from "@/ossg/host/db";
+import { readFile } from "@/ossg/host/storage";
+import type { CaseService, VerificationView } from "@/ossg/domain/cases";
+import type { Point } from "@/ossg/domain/matching";
+import { checkDrawing } from "@/ossg/server/services/verificationService";
+
+type Plan = {
+  id: string;
+  version: number;
+  corners: unknown;
+  pillarLabels: string[];
+  planNumber: string | null;
+  service: CaseService;
+};
+
+export const latestPdf = (caseId: string) =>
+  prisma.ossgDocument.findFirst({
+    where: { caseId, kind: "PDF" },
+    orderBy: { version: "desc" },
+    select: { id: true, key: true },
+  });
+
+export async function runVerification(
+  plan: Plan,
+  document: { id: string },
+  bytes: Buffer
+): Promise<VerificationView> {
+  const result = await checkDrawing(bytes, {
+    corners: plan.corners as Point[],
+    pillarLabels: plan.pillarLabels,
+    planNumber: plan.planNumber,
+    // Revocation's numbers are offline ones: only the shape is checked.
+    numbers: plan.service === "REGULARIZATION",
+  });
+  const saved = await prisma.ossgVerification.create({
+    data: {
+      caseId: plan.id,
+      documentId: document.id,
+      caseVersion: plan.version,
+      ...result,
+    },
+  });
+  return {
+    ...result,
+    checkedAt: saved.createdAt.toISOString(),
+    current: true,
+  };
+}
+
+/** Checks the newest PDF, or null when there is none. */
+export async function verifyNewest(plan: Plan) {
+  const pdf = await latestPdf(plan.id);
+  return pdf ? runVerification(plan, pdf, await readFile(pdf.key)) : null;
+}
+
+export async function lastVerification(plan: {
+  id: string;
+  version: number;
+}): Promise<VerificationView | null> {
+  const [found, pdf] = await Promise.all([
+    prisma.ossgVerification.findFirst({
+      where: { caseId: plan.id },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    }),
+    latestPdf(plan.id),
+  ]);
+  if (!found) return null;
+  return {
+    status: found.status as VerificationView["status"],
+    score: found.score,
+    problems: found.problems,
+    checkedAt: found.createdAt.toISOString(),
+    current: found.documentId === pdf?.id && found.caseVersion === plan.version,
+  };
+}

@@ -1,0 +1,519 @@
+/**
+ * Clearance through Surfboard, against a real database with PostGIS: applying
+ * and paying, the locks on the plans, queries, both approvals and the numbers
+ * written back. It EMPTIES Ossg tables, so it runs only against a database on
+ * this machine:
+ *
+ *   OSSG_TEST_DATABASE_URL=postgresql://... npx vitest run --project integration ossg
+ */
+import { lockRefuses } from "@/ossg/domain/surfboardClearance";
+import { fake } from "@/ossg/server/__tests__/fakeSurfboard";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const url = process.env.OSSG_TEST_DATABASE_URL;
+if (url) {
+  if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
+    throw new Error("OSSG_TEST_DATABASE_URL must point at this machine");
+  }
+  process.env.DATABASE_URL = url;
+}
+
+vi.mock(
+  "@/ossg/host/surfboardPlans",
+  async () =>
+    (await import("@/ossg/server/__tests__/fakeSurfboard")).surfboardPlansModule
+);
+vi.mock(
+  "@/ossg/host/receipts",
+  async () =>
+    (await import("@/ossg/server/__tests__/fakeSurfboard")).receiptsModule
+);
+vi.mock("@/ossg/host/mail", () => ({
+  sendMail: async () => undefined,
+  getSiteUrl: () => "http://localhost",
+}));
+
+const SURCON = "SURCON/R/4471";
+const EMAIL = "surveyor@ap.test.local";
+const userId = "surveyor-1";
+const RECEIPTS = {
+  lasgReceiptUrl: "https://printreceipt.ebs-rcm.com/x",
+  remitaReceiptUrl: "https://remita.net/x",
+};
+
+describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
+  let prisma: typeof import("@/lib/prisma").default;
+  let apply: typeof import("@/ossg/server/services/applicationService");
+  let review: typeof import("@/ossg/server/services/applicationReview");
+  let locks: typeof import("@/ossg/server/services/planLocks");
+  let direct: typeof import("@/ossg/server/services/clearanceService");
+  let toLonLat: typeof import("@/lib/geo/crs").utmToLonLat;
+  let layoutId: string;
+
+  type Actor = Parameters<typeof review.reviewDetail>[0];
+  let charting: Actor;
+  let clearing: Actor;
+  let direct1: Actor;
+  let admin: Actor;
+
+  const officer = async (
+    name: string,
+    roles: ("CLEARANCE_CHARTING" | "CLEARANCE_OFFICER")[],
+    extra: { directRoute?: boolean; isSuperAdmin?: boolean } = {}
+  ): Promise<Actor> => {
+    const row = await prisma.ossgOfficer.create({
+      data: {
+        email: `${name}@ap.test.local`,
+        firstName: name,
+        lastName: "Officer",
+        directRoute: extra.directRoute ?? false,
+        isSuperAdmin: extra.isSuperAdmin ?? false,
+        roles: { create: roles.map((role) => ({ role })) },
+      },
+    });
+    return { ...row, roles };
+  };
+
+  const square = (easting: number) => [
+    [easting, 720000],
+    [easting + 20, 720000],
+    [easting + 20, 720030],
+    [easting, 720030],
+  ];
+
+  let planCounter = 0;
+  async function makePlan(name: string, easting: number, ownerId = userId) {
+    const corners = square(easting);
+    const ring = [...corners, corners[0]].map(([e, n]) => toLonLat(e, n));
+    const id = `plan-${++planCounter}`;
+    fake.plans.set(id, {
+      id,
+      planNumber: name,
+      surveyTitle: `Plan ${name}`,
+      planType: "DEED",
+      deededArea: "600",
+      ownerId,
+      deleted: false,
+      status: "PENDING",
+      redCopyStatus: "NOT_SUBMITTED",
+      sharedWith: [],
+      geometry: { type: "Polygon", coordinates: [ring] },
+      pillars: corners.map(([e, n], i) => ({
+        pointIndex: i,
+        easting: e,
+        northing: n,
+        pillarNumber: `OLD${i}`,
+      })),
+      pdfFiles: [],
+      cadFiles: [],
+      ward: null,
+      lcda: null,
+      lga: null,
+      inOpenTransfer: false,
+      updatedAt: new Date("2026-12-01T10:00:00Z"),
+    });
+    return id;
+  }
+
+  const input = (...planIds: string[]) => ({
+    propertyType: "PLOT" as const,
+    layoutPlanId: layoutId,
+    plans: planIds.map((planId, i) => ({
+      planId,
+      crs: "EPSG:26331" as const,
+      values: { "Block Number": "3", "Plot Number": String(i + 1) },
+    })),
+  });
+
+  /** Pays the fee the preview asks for, and submits. */
+  async function submit(planIds: string[], rrr = "RRR-1") {
+    const preview = await apply.previewApplication(userId, input(...planIds));
+    fake.receipt = { rrr, amount: preview.fees.total };
+    return apply.submitApplication(userId, input(...planIds), RECEIPTS);
+  }
+
+  const detail = (id: string) => review.reviewDetail(charting, id);
+
+  beforeAll(async () => {
+    prisma = (await import("@/lib/prisma")).default;
+    apply = await import("@/ossg/server/services/applicationService");
+    review = await import("@/ossg/server/services/applicationReview");
+    locks = await import("@/ossg/server/services/planLocks");
+    direct = await import("@/ossg/server/services/clearanceService");
+    toLonLat = (await import("@/lib/geo/crs")).utmToLonLat;
+
+    await prisma.$executeRawUnsafe(
+      `DELETE FROM "nigeria_ward_admin_boundaries" WHERE statename = 'Zoneland'`
+    );
+    const ring = [
+      [539000, 719000],
+      [541000, 719000],
+      [541000, 721000],
+      [539000, 721000],
+      [539000, 719000],
+    ].map(([e, n]) => toLonLat(e, n));
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "nigeria_ward_admin_boundaries" (statename, lganame, wardname, geom)
+       VALUES ('Zoneland', 'West', 'West 1', ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))`,
+      JSON.stringify({ type: "Polygon", coordinates: [ring] })
+    );
+  });
+
+  beforeEach(async () => {
+    await prisma.$executeRawUnsafe(
+      `TRUNCATE "OssgOfficer", "OssgAdminArea", "OssgSetting", "OssgAuditLog", "OssgClearance", "OssgPillar", "OssgPillarUse", "OssgPlanNumber", "OssgNumberCounter" CASCADE`
+    );
+    await prisma.loginAttempt.deleteMany();
+    fake.reset();
+    fake.surveyors.set(userId, {
+      name: "Sade Bello",
+      email: EMAIL,
+      surconNumber: SURCON,
+    });
+    const state = await prisma.ossgAdminArea.create({
+      data: {
+        level: "STATE",
+        name: "Zoneland",
+        key: "STATE:zoneland",
+        stateId: "new",
+        abbreviation: "ZL",
+      },
+    });
+    await prisma.ossgAdminArea.update({
+      where: { id: state.id },
+      data: { stateId: state.id },
+    });
+    const lga = await prisma.ossgAdminArea.create({
+      data: {
+        level: "LGA",
+        name: "West",
+        key: "STATE:zoneland|LGA:west",
+        stateId: state.id,
+        parentId: state.id,
+        abbreviation: "WE",
+      },
+    });
+    await prisma.ossgAdminArea.create({
+      data: {
+        level: "WARD",
+        name: "West 1",
+        key: "STATE:zoneland|LGA:west|WARD:west 1",
+        stateId: state.id,
+        parentId: lga.id,
+      },
+    });
+    charting = await officer("ada", ["CLEARANCE_CHARTING"]);
+    clearing = await officer("bayo", ["CLEARANCE_OFFICER"]);
+    direct1 = await officer("chidi", ["CLEARANCE_OFFICER"], {
+      directRoute: true,
+    });
+    admin = await officer("dayo", [], { isSuperAdmin: true });
+    await (
+      await import("@/ossg/server/services/settingsService")
+    ).updateSetting(admin, "clearance.revenueCode", "4-REAL", 0);
+
+    const corners = [
+      [538500, 718500],
+      [541500, 718500],
+      [541500, 721500],
+      [538500, 721500],
+    ];
+    const layoutRing = [...corners, corners[0]].map(([e, n]) => toLonLat(e, n));
+    layoutId = await makePlan("LAYOUT/1", 538500);
+    const layout = fake.plans.get(layoutId)!;
+    Object.assign(layout, {
+      surveyTitle: "Layout",
+      planType: "APPROVED LAYOUT",
+      deededArea: "9000000",
+      pillars: [],
+      geometry: { type: "Polygon", coordinates: [layoutRing] },
+    });
+  });
+
+  it("offers the plans and says why one cannot be used", async () => {
+    const good = await makePlan("AP/1", 540000);
+    const options = await apply.applyOptions(userId, "");
+    const row = options.plans.find((p) => p.id === good)!;
+    expect(row.problems).toEqual([]);
+    expect(
+      options.plans.find((p) => p.id === layoutId)!.layoutProblems
+    ).toEqual([]);
+    expect(row.layoutProblems.length).toBeGreaterThan(0);
+    expect(options.blockers).toEqual([]);
+  });
+
+  it("submits and pays once, and locks the plans and the layout", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const b = await makePlan("AP/2", 540100);
+    const { id } = await submit([a, b]);
+
+    const view = await detail(id);
+    expect(view.status).toBe("SUBMITTED");
+    expect(view.plans).toHaveLength(2);
+    expect(view.paid).toBe(view.fees.total);
+    expect(view.layout?.planNumber).toBe("LAYOUT/1");
+
+    const kinds = await locks.lockKinds([a, b, layoutId]);
+    expect(kinds.get(a)?.kind).toBe("SUBMITTED");
+    expect(kinds.get(layoutId)?.kind).toBe("LAYOUT");
+    // What Surfboard then refuses follows the table in the domain: a submitted
+    // plan nothing, the layout may still be shared but not edited or deleted.
+    expect(lockRefuses("SUBMITTED", "deleted")).toBe(true);
+    expect(lockRefuses("LAYOUT", "shared")).toBe(false);
+    expect(lockRefuses("LAYOUT", "edited")).toBe(true);
+    // Surfboard was asked to hold the plans, the layout and the payment.
+    const hold = [...fake.holds.values()][0];
+    expect(hold.planIds).toEqual([a, b]);
+    expect(hold.layoutPlanId).toBe(layoutId);
+    expect(hold.rrrs).toEqual(["RRR-1"]);
+
+    // The same plan twice, or the same payment again, is refused.
+    await expect(submit([a], "RRR-2")).rejects.toThrow();
+    const c = await makePlan("AP/3", 540200);
+    await expect(submit([c], "RRR-1")).rejects.toThrow();
+    expect(fake.holds.size).toBe(1);
+  });
+
+  it("frees the plans again when the application cannot be saved", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const preview = await apply.previewApplication(userId, input(a));
+    fake.receipt = { rrr: "RRR-SAVED", amount: preview.fees.total };
+    // Surfboard accepts the hold, then saving here fails.
+    const spy = vi
+      .spyOn(prisma, "$transaction")
+      .mockRejectedValueOnce(new Error("database went away"));
+    await expect(
+      apply.submitApplication(userId, input(a), RECEIPTS)
+    ).rejects.toThrow(/database went away/);
+    spy.mockRestore();
+    expect(fake.calls).toContain("releaseHold");
+    expect(fake.holds.size).toBe(0);
+    expect(fake.calls).toContain("holdPlans");
+    // Nothing was kept: the plan can be applied for with another payment.
+    fake.receipt = { rrr: "RRR-NEW", amount: preview.fees.total };
+    await expect(
+      apply.submitApplication(userId, input(a), RECEIPTS)
+    ).resolves.toBeTruthy();
+  });
+
+  it("refuses when a plan changed after it was checked, and when Surfboard spent the payment", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const preview = await apply.previewApplication(userId, input(a));
+    fake.receipt = { rrr: "RRR-1", amount: preview.fees.total };
+    fake.spentRrrs.add("RRR-1");
+    await expect(
+      apply.submitApplication(userId, input(a), RECEIPTS)
+    ).rejects.toThrow(/already been used/);
+    fake.spentRrrs.clear();
+    // A surveyor edits the plan between the check and the hold.
+    const original = fake.plans.get(a)!.updatedAt;
+    fake.plans.get(a)!.updatedAt = new Date(original.getTime() + 5);
+    const stale = await apply.previewApplication(userId, input(a));
+    fake.touch(a);
+    fake.receipt = { rrr: "RRR-2", amount: stale.fees.total };
+    // submitApplication re-reads the plans itself, so the edit is simply seen;
+    // the hold only fails if a plan moves in between, which the fake shows:
+    const { holdPlans } = await import("@/ossg/host/surfboardPlans");
+    await expect(
+      holdPlans({
+        applicationId: "x",
+        surveyorUserId: userId,
+        layout: {
+          id: layoutId,
+          updatedAt: fake.plans.get(layoutId)!.updatedAt,
+        },
+        plans: [{ id: a, updatedAt: original }],
+        rrr: "RRR-3",
+      })
+    ).rejects.toThrow(/changed/);
+  });
+
+  it("is invisible to the direct route", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    const page = await direct.listClearances(direct1, 1);
+    expect(page.rows).toEqual([]);
+    await expect(direct.getClearance(direct1, id)).rejects.toThrow();
+    const mine = await apply.listMine(userId, 1);
+    expect(mine.rows.map((r) => r.id)).toEqual([id]);
+  });
+
+  it("refuses a plan whose shape does not match its corners", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const far = input(a);
+    far.plans[0] = {
+      ...far.plans[0],
+      // Coordinates 500 m from the shape the plan holds.
+      coordinates:
+        "easting,northing\n540500,720000\n540520,720000\n540520,720030\n540500,720030",
+    } as never;
+    await expect(apply.previewApplication(userId, far)).rejects.toThrow(
+      /shape/i
+    );
+  });
+
+  it("approves in turn and writes the official numbers back", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    let view = await detail(id);
+
+    // The Clearance Officer waits for charting.
+    const officerView = await review.reviewDetail(clearing, id);
+    expect(officerView.can.approveAs).toBeNull();
+    expect(officerView.can.refusal).toMatch(/Charting/);
+    await expect(
+      review.approveApplication(clearing, id, { version: view.version })
+    ).rejects.toThrow();
+
+    const first = await review.approveApplication(charting, id, {
+      version: view.version,
+    });
+    expect(first.finished).toBe(false);
+    view = await detail(id);
+    expect(view.status).toBe("SUBMITTED");
+    expect(view.approvals.map((x) => x.role)).toEqual(["CLEARANCE_CHARTING"]);
+
+    const done = await review.approveApplication(clearing, id, {
+      version: view.version,
+    });
+    expect(done.finished).toBe(true);
+    expect(done.number).toMatch(/^LS\/CL\/[0-9A-F]{8}$/);
+
+    const after = await detail(id);
+    expect(after.status).toBe("APPROVED");
+    expect(after.plans[0].planNumber).toBeTruthy();
+    expect(after.plans[0].pillarLabels).toHaveLength(4);
+
+    const plan = fake.plans.get(a)!;
+    expect(plan.planNumber).toBe(after.plans[0].planNumber);
+    expect(
+      (plan.pillars as { pillarNumber: string }[]).map((p) => p.pillarNumber)
+    ).toEqual(after.plans[0].pillarLabels);
+    const row = await prisma.ossgClearancePlan.findFirstOrThrow({
+      where: { clearanceId: id },
+    });
+    expect(row.previousPlanNumber).toBe("AP/1");
+
+    // A cleared plan keeps its numbers and cannot be cleared again.
+    expect((await locks.lockKinds([a])).get(a)?.kind).toBe("CLEARED");
+    expect(lockRefuses("CLEARED", "edited")).toBe(false);
+    expect(fake.holds.get(id)?.completed).toBe(true);
+    await expect(submit([a], "RRR-9")).rejects.toThrow();
+  });
+
+  it("lets a direct-route Clearance Officer approve without charting", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    const view = await detail(id);
+    const done = await review.approveApplication(direct1, id, {
+      version: view.version,
+    });
+    expect(done.finished).toBe(true);
+    expect((await detail(id)).chartingSkipped).toBe(true);
+  });
+
+  it("stops at a query, and an answer sends it back for both approvals", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    let view = await detail(id);
+    await review.approveApplication(charting, id, { version: view.version });
+    view = await detail(id);
+    await review.raiseQuery(clearing, id, {
+      version: view.version,
+      text: "Is this plot on the right street?",
+    });
+
+    view = await detail(id);
+    expect(view.status).toBe("QUERIED");
+    expect((await review.reviewDetail(charting, id)).can.approveAs).toBeNull();
+    // The plan may be edited while queried, but not deleted.
+    expect(fake.holds.get(id)?.state).toBe("QUERIED");
+    expect(lockRefuses("QUERIED", "edited")).toBe(false);
+    expect(lockRefuses("QUERIED", "deleted")).toBe(true);
+
+    const mine = await apply.getMine(userId, id);
+    expect(mine.can.answer).toBe(true);
+    await apply.answerQuery(userId, id, {
+      text: "Yes, checked on site.",
+      version: view.version,
+    });
+    const answered = await detail(id);
+    expect(answered.status).toBe("SUBMITTED");
+    expect(answered.approvals).toEqual([]);
+    expect(answered.queries[0].answerText).toBe("Yes, checked on site.");
+    expect(fake.holds.get(id)?.state).toBe("SUBMITTED");
+  });
+
+  it("asks for the difference when an answer makes the fee higher", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    let view = await detail(id);
+    await review.raiseQuery(charting, id, {
+      version: view.version,
+      text: "The area looks larger than this.",
+    });
+    view = await detail(id);
+    const answer = {
+      text: "Corrected: it is 40 m by 40 m.",
+      version: view.version,
+      replacements: {
+        [a]: "easting,northing\n540000,720000\n540040,720000\n540040,720040\n540000,720040",
+      },
+    };
+    await expect(apply.answerQuery(userId, id, answer)).rejects.toThrow(
+      /Pay the extra/
+    );
+
+    fake.receipt = { rrr: "RRR-TOP", amount: 130_000 * 2 - view.fees.total };
+    const result = await apply.answerQuery(userId, id, {
+      ...answer,
+      receipts: RECEIPTS,
+    });
+    expect(result.topUp).toBe(fake.receipt.amount);
+    expect(fake.holds.get(id)?.rrrs).toContain("RRR-TOP");
+    const after = await detail(id);
+    expect(after.status).toBe("SUBMITTED");
+    expect(after.paid).toBe(after.fees.total);
+    expect(after.plans[0].areaSqm).toBeCloseTo(1600, 0);
+    expect(await prisma.ossgClearancePayment.count()).toBe(2);
+  });
+
+  it("closing releases the plans and keeps the payment on record", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    const view = await detail(id);
+    await expect(
+      review.closeApplication(charting, id, {
+        version: view.version,
+        reason: "Duplicate",
+      })
+    ).rejects.toThrow();
+    await review.closeApplication(admin, id, {
+      version: view.version,
+      reason: "Duplicate of another application",
+    });
+    expect((await detail(id)).status).toBe("CLOSED");
+    expect((await locks.lockKinds([a])).size).toBe(0);
+    expect(fake.holds.size).toBe(0);
+    expect(await prisma.ossgClearancePayment.count()).toBe(1);
+  });
+
+  it("saves nothing when Surfboard refuses the numbers", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    const view = await detail(id);
+    fake.failNext = "completeHold";
+    await expect(
+      review.approveApplication(direct1, id, { version: view.version })
+    ).rejects.toThrow();
+    const after = await detail(id);
+    expect(after.status).toBe("SUBMITTED");
+    expect(after.approvals).toEqual([]);
+    expect(fake.plans.get(a)!.planNumber).toBe("AP/1");
+    // Asking again goes through.
+    const done = await review.approveApplication(direct1, id, {
+      version: after.version,
+    });
+    expect(done.finished).toBe(true);
+  });
+});
