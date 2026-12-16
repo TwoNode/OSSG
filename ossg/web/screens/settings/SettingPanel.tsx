@@ -17,11 +17,14 @@ import type {
 export function SettingPanel<K extends OssgSettingKey>({
   row,
   description,
+  confirmable,
   onSaved,
   children,
 }: {
   row: SettingView<K>;
   description?: string;
+  /** The starting value may be saved as it is, to say it has been checked. */
+  confirmable?: boolean;
   onSaved: () => Promise<unknown>;
   children: (
     draft: OssgSettingValue<K>,
@@ -38,6 +41,7 @@ export function SettingPanel<K extends OssgSettingKey>({
     setDraft(row.value);
   }
   const changed = JSON.stringify(draft) !== JSON.stringify(row.value);
+  const confirming = confirmable && row.version === 0 && !changed;
 
   const save = async () => {
     setBusy(true);
@@ -79,8 +83,12 @@ export function SettingPanel<K extends OssgSettingKey>({
           >
             Undo
           </Button>
-          <Button size="sm" disabled={!changed || busy} onClick={save}>
-            {busy ? "Saving…" : "Save"}
+          <Button
+            size="sm"
+            disabled={(!changed && !confirming) || busy}
+            onClick={save}
+          >
+            {busy ? "Saving…" : confirming ? "Confirm" : "Save"}
           </Button>
         </div>
       </div>

@@ -6,8 +6,11 @@ is tested against `server/__tests__/fakeSurfboard.ts`. Surfboard's side of the
 partner API (`/api/v1/partner/ossg/*`, the holds and the locks on its write paths,
 the call to `/link`) is built in the TwoNode repository, in `surfboard/clearanceLink/`
 (its own page: `docs/ossg-link.md` there), and so are the surveyor's pages
-(`/surfboard/dashboard/clearance/*`, with routes that sign and forward). **Removing
-OSSG from TwoNode is not done**: see [`../../docs/move-from-twonode.md`](../../docs/move-from-twonode.md).
+(`/surfboard/dashboard/clearance/*`, with routes that sign and forward). OSSG was
+removed from TwoNode on 2026-12-16
+([`../../docs/move-from-twonode.md`](../../docs/move-from-twonode.md)). Emails to a
+surveyor about an application link to that page at `SURFBOARD_API_URL`, so it must be
+Surfboard's public address.
 
 ## Signing
 
@@ -93,8 +96,8 @@ handlers the surveyor's screens used to call directly:
 | `POST /{applicationId}/answer`  | Answer a query (with a top-up receipt when the fee rose)                                                                              |
 
 The surveyor's screens (list, apply, one application) are Surfboard's. Their code,
-written against OSSG's UI kit, is kept in `handoff/surfboard-screens/` as the
-starting point.
+now lives in Surfboard's repository. `handoff/surfboard-screens/` is the old starting
+point, written against OSSG's UI kit, and is not used.
 
 ## Failure rules
 

@@ -102,7 +102,8 @@ export function ApplicationBody({
         )}
         {detail.status === "CLOSED" && (
           <p className="mt-3 text-sm">
-            Closed: {detail.closedReason}. The fee is not refunded.
+            Closed: {detail.closedReason?.replace(/\.+$/, "")}. The fee is not
+            refunded.
           </p>
         )}
         {detail.status === "APPROVED" && detail.chartingSkipped && (

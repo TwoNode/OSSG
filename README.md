@@ -5,8 +5,9 @@ registers, Regularization, Revocation, Clearance (direct and through Surfboard),
 signed plans with a public verification page.
 
 Start with [`ossg/README.md`](ossg/README.md) (layout, ties to the rest of the repo),
-[`ossg/docs/platform.md`](ossg/docs/platform.md) (what it does) and
-[`docs/move-from-twonode.md`](docs/move-from-twonode.md) (how it got here and what is left).
+[`ossg/docs/platform.md`](ossg/docs/platform.md) (what it does),
+[`docs/deploy.md`](docs/deploy.md) (putting it live) and
+[`docs/move-from-twonode.md`](docs/move-from-twonode.md) (how it got here).
 
 ```bash
 pnpm install

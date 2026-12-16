@@ -11,6 +11,7 @@
  */
 import crypto from "node:crypto";
 import {
+  ApiError,
   ConflictError,
   NotFoundError,
   ValidationError,
@@ -19,12 +20,19 @@ import {
 const PREFIX = "/api/v1/partner/ossg";
 const TIMEOUT_MS = 20_000;
 
+/**
+ * A page of Surfboard's website, for links in OSSG's emails to surveyors. One app serves Surfboard's pages
+ * and its API, so this is the same address as the API. Null while Surfboard is not set up.
+ */
+export function surfboardPageUrl(path: string): string | null {
+  const base = process.env.SURFBOARD_API_URL?.trim().replace(/\/+$/, "");
+  return base ? `${base}${path}` : null;
+}
+
 /** Raised when Surfboard cannot be reached or answers with something unexpected. */
-export class SurfboardUnavailableError extends Error {
-  status = 503;
-  code = "SURFBOARD_UNAVAILABLE";
+export class SurfboardUnavailableError extends ApiError {
   constructor(message = "Surfboard is not answering. Try again in a moment.") {
-    super(message);
+    super(503, "SURFBOARD_UNAVAILABLE", message);
   }
 }
 
