@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+  // Relative to this file (prisma/schema/): resolves to prisma/generated, so
+  // `@/prisma/generated` is the import everywhere.
+  output   = "../generated"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// The sign-in tables. They carry no foreign key to an officer: `userId` is the
+// officer's id and `platform` is always "ossg" (kept so the same code and
+// cookies work unchanged).
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  userId     String
+  platform   String
+  tokenHash  String    @unique
+  familyId   String
+  revokedAt  DateTime?
+  replacedBy String?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([familyId])
+  @@index([userId, platform])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  platform  String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, platform])
+}
+
+/// Counts attempts for the rate limits (sign-in, password links, payment checks).
+model LoginAttempt {
+  id         String   @id @default(uuid())
+  identifier String
+  userId     String?
+  createdAt  DateTime @default(now())
+
+  @@index([identifier, createdAt])
+}
+
+/// The administrative boundary layer (state, LGA, LCDA, ward), loaded once from
+/// the TwoNode database. OSSG only reads it, to find the place a plan lies in.
+model nigeria_ward_admin_boundaries {
+  id         Int                      @id @default(autoincrement())
+  geom       Unsupported("geometry")?
+  wardname   String?                  @db.VarChar(112)
+  lganame    String?                  @db.VarChar(44)
+  statename  String?                  @db.VarChar(22)
+  Shape_Leng Float?
+  Shape_Area Float?
+  lcdaname   String?                  @db.VarChar(254)
+
+  @@index([geom], map: "sidx_nigeria_ward_admin_boundaries_geom", type: Gist)
+}

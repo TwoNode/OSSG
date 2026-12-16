@@ -1,0 +1,215 @@
+# What the OSSG platform does
+
+Built so far: officers, roles, areas, settings and the audit log (phase 0), the
+pillar register and numbering (phase 1), Regularization (phase 2), direct
+Clearance (phase 3), Revocation (phase 4) and Clearance through Surfboard
+(phase 5, [`surfboard-clearance.md`](surfboard-clearance.md)). The Certificate of
+Deposit card opens the existing Surfboard screens.
+
+Which pages each role opens: [`access.md`](access.md).
+
+## Officers and roles
+
+Officer accounts are separate from every other account in other products. A Super
+Admin creates them; there is no self-registration. A new officer is emailed a
+link to set a password, valid for 72 hours, and can be sent another.
+
+One officer may hold several roles: Clearance Charting Officer, Clearance
+Officer, Zonal Officer, Examination Officer, Revocation Officer 1 and 2,
+Director Cadastral, Surveyor General. Super Admin is a separate switch. A
+Clearance Officer may also be allowed the direct route (approval without
+charting).
+
+- What an officer may do is read from the database on every request, so a change
+  takes effect at once.
+- Switching an account off ends its sessions and frees its areas.
+- There is always at least one active Super Admin, and nobody can switch off or
+  demote themselves.
+- A session lasts one day.
+
+## Areas
+
+Zonal, Examination and Revocation roles are tied to areas. Areas (state, LGA,
+LCDA, ward) are loaded from the boundary layer; loading again adds only what is
+new. In one role, an area belongs to one officer at a time. Assigning an LGA to
+one officer and a ward inside it to another is allowed.
+
+Abbreviations are typed in on the Areas screen and are used in plan numbers. No
+two LGAs or LCDAs in a state may share one, nor two wards under one parent.
+
+## Settings
+
+Saving adds a new version; old versions are kept. A save is refused if someone
+else saved first.
+
+| Key                       | What it is                                         | Starting value                              |
+| :------------------------ | :------------------------------------------------- | :------------------------------------------ |
+| `clearance.fees`          | Clearance and Charting fee by area                 | Sample table                                |
+| `clearance.revenueCode`   | Revenue code                                       | Placeholder, must be set                    |
+| `clearance.numberPrefix`  | Start of the Clearance Number                      | `LS/CL/`                                    |
+| `numbering.pillar`        | Pillar number prefixes and starts                  | `PBSN`, `PBRG`                              |
+| `numbering.plan`          | The three plan number formats                      | See the screen                              |
+| `matching.tolerance`      | How far two pillars may differ and still match (m) | 0.25                                        |
+| `verification.tolerances` | How close a drawing must be to the coordinates     | Surfboard's values                          |
+| `comments.reusable`       | Comments offered when returning a plan             | None                                        |
+| `signing.placement`       | Where the QR code and signature go                 | Measured from the sample plan               |
+| `verification.baseUrl`    | Address printed in QR codes                        | `https://lagos.surveyorgeneral.org/verify/` |
+| `text.paymentNotice`      | Warnings shown before payment                      | Draft wording                               |
+
+The Settings screen lists what is still missing before real applications can be
+accepted. Surveyor General profiles (signature images) and reusable comments are
+not built yet; they come with Regularization.
+
+**Fees.** The area is rounded up to a whole square metre. Rows must follow on
+without gaps or overlaps. Past the last row, each further block adds the step
+amounts. A CSV (`from-to,clearance,charting`) fills the rows; nothing is saved
+until Save is pressed.
+
+## Pillar register
+
+One register for each state, shared by Clearance and Regularization, so a corner
+numbered by either service is found by the other. Nothing is added by hand: a
+number is given when a plan is approved (from phase 2).
+
+- A corner matches a registered pillar when both the easting and the northing are
+  within the tolerance, compared to the millimetre, in the same coordinate
+  system. The original coordinates are used, never the shifted Lagos ones.
+- Two corners of one plan within tolerance share one number.
+- A corner that matches several registered pillars stops the approval until an
+  officer picks one.
+- One plan is numbered at a time in a state, inside the approval's own database
+  transaction. A failed approval uses no number.
+- A returned Regularization with a new shape keeps the numbers that still match,
+  numbers the new corners and frees the ones no plan uses. Freed numbers are
+  given first, lowest first. Clearance numbers are never freed.
+- Widening the tolerance changes new matching only. The Register screen lists
+  pillars that are now within it of each other.
+
+## Numbering
+
+Pillars count up in two series and are written `PBSN0001` to `PBSN9999`, then
+`PBSNA0001` to `PBSNZ9999`, then `PBSNAA0001`.
+
+A plan number is written in the format from the settings. Clearance plot and
+apartment plans share one counter; Regularization has its own. A ward uses its
+LCDA's abbreviation, or its LGA's when it has no LCDA. A number already held by a
+Surfboard plan is passed over. A plan keeps its number through returns. Nothing
+is issued while an abbreviation or an officer's value is missing.
+
+A starting number cannot be moved back into numbers already issued.
+
+The Clearance Number (prefix plus eight random characters) comes with the
+Clearance application itself.
+
+## Screens
+
+Every page has the same header: the page name, a search box (`/` or Ctrl+K) for
+pages, pillar numbers, plan numbers and, for the Super Admin, officers; a list of
+what is left to set up (Super Admin); the notification bell; the light and dark
+switch (in the account menu on a phone); and the account menu (name, roles,
+areas, a password link, sign out).
+
+The Register screen is open to every officer and only reads.
+
+## Notifications
+
+Shown inside the platform only: no email, text or push. The bell counts what is
+unread and lists the latest five; the Notifications page lists them all. Each
+officer sees only their own, and can mark one or all as read.
+
+| When                                          | Who is told                        |
+| :-------------------------------------------- | :--------------------------------- |
+| An officer is added with roles                | That officer                       |
+| Roles, Super Admin or the direct route change | That officer                       |
+| Areas are given or taken away                 | That officer                       |
+| A setting is saved                            | The other Super Admins             |
+| A plan is sent to examination                 | The area's examiner                |
+| A plan is approved at examination             | The Surveyor General               |
+| A plan is returned                            | Whoever it goes back to            |
+| A plan is signed                              | Its Zonal and Examination Officers |
+| Nobody can take a plan at the next stage      | The Super Admins                   |
+
+Nobody is told about their own change. A message is written in the same
+transaction as the change. An officer who is switched off is not told. The bell
+looks again on each page, when the tab is reopened and once a minute. Messages
+are not deleted.
+
+## Regularization
+
+See [`regularization.md`](regularization.md). Screens: `/ossg/regularization`
+(queue), `/new`, and one page per plan.
+
+## Direct Clearance
+
+See [`clearance.md`](clearance.md).
+
+## Revocation
+
+See [`revocation.md`](revocation.md).
+
+## Audit log
+
+Every change to officers, areas, settings and numbers is written in the same transaction
+as the change: who, their roles, when, from which address, and the values before
+and after. There is no way to edit or delete an entry in the app.
+
+## API
+
+All under `/api/v1/ossg`. Every route needs an officer session; changes need a
+same-origin request. All except `me`, `register`, `notifications` and `cases`
+need Super Admin; `cases` needs a Regularization role.
+
+| Route                                     | Methods            |
+| :---------------------------------------- | :----------------- |
+| `me`                                      | GET                |
+| `officers`                                | GET, POST          |
+| `officers/[officerId]`                    | PATCH              |
+| `officers/[officerId]/areas`              | PUT                |
+| `officers/[officerId]/invite`             | POST               |
+| `areas`                                   | GET                |
+| `areas/sync`                              | POST               |
+| `areas/[areaId]`                          | PATCH              |
+| `settings`                                | GET                |
+| `settings/[key]`                          | PUT                |
+| `settings/[key]/history`                  | GET                |
+| `settings/fees-csv`                       | POST               |
+| `audit`                                   | GET                |
+| `readiness`                               | GET                |
+| `register`                                | GET                |
+| `register/pillars`                        | GET                |
+| `register/plan-numbers`                   | GET                |
+| `notifications`                           | GET                |
+| `notifications/read`                      | POST               |
+| `cases`                                   | GET, POST          |
+| `cases/preview`                           | POST               |
+| `cases/map`                               | GET                |
+| `cases/[caseId]`                          | GET                |
+| `cases/[caseId]/coordinates`              | PUT                |
+| `cases/[caseId]/upload`                   | POST               |
+| `cases/[caseId]/documents`                | POST               |
+| `cases/[caseId]/documents/[documentId]`   | GET                |
+| `cases/[caseId]/verify`                   | POST               |
+| `cases/[caseId]/submit`                   | POST               |
+| `cases/[caseId]/approve`                  | POST               |
+| `cases/[caseId]/return`                   | POST               |
+| `cases/[caseId]/sign`                     | POST               |
+| `cases/[caseId]/signed`                   | GET                |
+| `signatures`                              | GET, POST          |
+| `signatures/[id]`                         | DELETE             |
+| `clearances`                              | GET, POST          |
+| `clearances/surveyor`                     | POST               |
+| `clearances/preview`                      | POST               |
+| `clearances/report` (Super Admin)         | GET                |
+| `clearances/[clearanceId]`                | GET, PATCH, DELETE |
+| `clearances/[clearanceId]/surcon`         | POST               |
+| `clearances/[clearanceId]/plans`          | POST               |
+| `clearances/[clearanceId]/plans/[planId]` | DELETE             |
+| `clearances/[clearanceId]/upload`         | POST               |
+| `clearances/[clearanceId]/files`          | POST               |
+| `clearances/[clearanceId]/files/[fileId]` | GET                |
+| `clearances/[clearanceId]/approve`        | POST               |
+| `revocations`                             | POST               |
+| `revocations/preview`                     | POST               |
+| `revocations/[caseId]/table`              | PUT                |
+| `revocations/[caseId]/plan-number`        | PUT                |
+| `verify/[publicId]` (no sign-in)          | GET                |
