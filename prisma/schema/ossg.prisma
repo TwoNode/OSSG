@@ -1,0 +1,595 @@
+// --------------------------------------------------------------------------------
+// OSSG Digital Operations Platform: the internal platform of the Lagos State Office
+// of the Surveyor-General. Officers only; surveyors use Surfboard. Kept in its own
+// file, with every name starting "Ossg", so it can later move to its own codebase
+// and database (docs/OSSG.md).
+// --------------------------------------------------------------------------------
+
+/// What an officer may do in the services. The Super Admin is a separate flag on
+/// the officer: managing the platform does not give a place in a workflow.
+enum OssgRole {
+  CLEARANCE_CHARTING
+  CLEARANCE_OFFICER
+  ZONAL_OFFICER
+  EXAMINATION_OFFICER
+  REVOCATION_OFFICER_1
+  REVOCATION_OFFICER_2
+  DIRECTOR_CADASTRAL
+  SURVEYOR_GENERAL
+}
+
+enum OssgAreaLevel {
+  STATE
+  LGA
+  LCDA
+  WARD
+}
+
+model OssgOfficer {
+  id           String  @id @default(uuid())
+  email        String  @unique
+  firstName    String
+  lastName     String
+  phone        String?
+  /// Null until the officer follows the set-password link.
+  passwordHash String?
+  isSuperAdmin Boolean @default(false)
+  /// A Clearance Officer allowed to start a Clearance without Surfboard and to approve without charting.
+  directRoute  Boolean @default(false)
+  isActive     Boolean @default(true)
+
+  emailVerified    Boolean @default(false)
+  emailVerifiedVia String?
+
+  roles         OssgOfficerRole[]
+  areas         OssgOfficerArea[]
+  notifications OssgNotification[]
+  signatures    OssgSignature[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OssgOfficerRole {
+  officerId String
+  officer   OssgOfficer @relation(fields: [officerId], references: [id], onDelete: Cascade)
+  role      OssgRole
+
+  @@id([officerId, role])
+}
+
+/// An administrative area from the boundary layer, with the abbreviation that plan numbers use.
+model OssgAdminArea {
+  id    String        @id @default(uuid())
+  level OssgAreaLevel
+  name  String
+  /// The names down to this area, lower case, joined by "|". Makes loading the layer again harmless.
+  key   String        @unique
+
+  /// The state this area is in (a state points at itself).
+  stateId  String
+  parentId String?
+  parent   OssgAdminArea?  @relation("OssgAreaTree", fields: [parentId], references: [id])
+  children OssgAdminArea[] @relation("OssgAreaTree")
+
+  abbreviation String?
+
+  officers       OssgOfficerArea[]
+  cases          OssgCase[]
+  clearancePlans OssgClearancePlan[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+  @@index([stateId, level])
+}
+
+/// Where an officer holds a role. One area has at most one officer per role; a
+/// narrower area (a ward) may belong to someone else than the wider one (its LGA).
+model OssgOfficerArea {
+  officerId String
+  officer   OssgOfficer   @relation(fields: [officerId], references: [id], onDelete: Cascade)
+  role      OssgRole
+  areaId    String
+  area      OssgAdminArea @relation(fields: [areaId], references: [id])
+
+  @@id([role, areaId])
+  @@index([officerId])
+}
+
+/// Every value the Office may change. Nothing is updated in place: a change adds a
+/// version, so an application can record the versions it was worked out with.
+model OssgSetting {
+  id      String @id @default(uuid())
+  /// The state the value belongs to.
+  scope   String @default("lagos")
+  key     String
+  version Int
+  value   Json
+
+  createdById    String?
+  createdByEmail String
+  createdAt      DateTime @default(now())
+
+  @@unique([scope, key, version])
+}
+
+/// Every official action. Written in the same transaction as the change it records.
+model OssgAuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorEmail String
+  actorRoles String[]
+  action     String
+  entity     String
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([actorId])
+}
+
+enum OssgSeries {
+  CLEARANCE
+  REGULARIZATION
+}
+
+/// A pillar in a state's register. `counter` is its place in its series and
+/// `label` is that number written out. Both series share one register, so a
+/// corner numbered by either service is found by the other.
+model OssgPillar {
+  id       String     @id @default(uuid())
+  stateId  String
+  series   OssgSeries
+  counter  Int
+  label    String
+  /// Other numbers the same pillar is known by (for a later historic import).
+  aliases  String[]
+  /// Coordinate system, such as "EPSG:26331". Only one system is ever compared.
+  crs      String
+  easting  Float
+  northing Float
+  /// Set when a returned Regularization dropped the pillar: the number waits to be used again.
+  freedAt  DateTime?
+
+  uses OssgPillarUse[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([stateId, label])
+  @@unique([stateId, series, counter])
+  @@index([stateId, crs, easting, northing])
+}
+
+/// Which plans stand on a pillar. `planRef` is the caller's own name for one parcel.
+model OssgPillarUse {
+  planRef  String
+  pillarId String
+  pillar   OssgPillar @relation(fields: [pillarId], references: [id])
+
+  @@id([planRef, pillarId])
+  @@index([pillarId])
+}
+
+/// An official plan number. One per parcel, and it stays through returns.
+model OssgPlanNumber {
+  id        String     @id @default(uuid())
+  stateId   String
+  series    OssgSeries
+  counter   Int
+  number    String
+  areaId    String
+  planRef   String     @unique
+  createdAt DateTime   @default(now())
+
+  @@unique([stateId, number])
+  @@unique([stateId, series, counter])
+}
+
+/// The next number to give in each series ("PILLAR:CLEARANCE", "PLAN:REGULARIZATION", ...).
+model OssgNumberCounter {
+  stateId String
+  kind    String
+  next    Int
+
+  @@id([stateId, kind])
+}
+
+/// Something an officer should know about, shown inside the platform only. Written
+/// in the same transaction as the change it reports.
+model OssgNotification {
+  id        String      @id @default(uuid())
+  officerId String
+  officer   OssgOfficer @relation(fields: [officerId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  /// A page of the platform to open, such as "/ossg/admin/settings".
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  @@index([officerId, createdAt])
+  @@index([officerId, readAt])
+}
+
+enum OssgCaseService {
+  REGULARIZATION
+  REVOCATION
+}
+
+enum OssgCaseStage {
+  ZONAL
+  EXAMINATION
+  SURVEYOR_GENERAL
+  SIGNED
+  REVOCATION_1
+  REVOCATION_2
+  DIRECTOR_CADASTRAL
+}
+
+/// A plan of one parcel moving between officers: Regularization or Revocation
+/// (`service`). A Regularization plan's id is its parcel's `planRef` in the
+/// pillar register and in plan numbers.
+model OssgCase {
+  id            String          @id @default(uuid())
+  service       OssgCaseService @default(REGULARIZATION)
+  stateId       String
+  stage         OssgCaseStage   @default(ZONAL)
+  /// Sent back from a later stage and not yet sent on again.
+  returned      Boolean         @default(false)
+  nameOnPlan    String
+  location      String?
+  areaId        String
+  area          OssgAdminArea   @relation(fields: [areaId], references: [id])
+  crs           String
+  /// [{ easting, northing }] in order around the parcel.
+  corners       Json
+  areaSqm       Float
+  /// One for each corner, in the same order.
+  pillarLabels  String[]
+  planNumber    String?
+  createdById   String
+  createdByName String
+  /// Goes up with each change, so two officers cannot overwrite each other.
+  version       Int             @default(1)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  events         OssgCaseEvent[]
+  documents      OssgDocument[]
+  verifications  OssgVerification[]
+  signed         OssgSignedDocument?
+  offlinePillars OssgOfflinePillar[]
+
+  @@index([stage, areaId])
+  @@index([service, createdAt])
+}
+
+/// A pillar number given by offline work, as a Revocation plan carries it. Kept
+/// apart from the register: compared for review, never merged with it.
+model OssgOfflinePillar {
+  id       String   @id @default(uuid())
+  caseId   String
+  case     OssgCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  /// The corner's place in the plan.
+  position Int
+  stateId  String
+  label    String
+  /// The label without spaces, in capitals, for comparing.
+  labelKey String
+  crs      String
+  easting  Float
+  northing Float
+
+  @@unique([caseId, position])
+  @@index([stateId, crs, easting, northing])
+  @@index([stateId, labelKey])
+}
+
+/// What happened to a case, shown to the officers who read it.
+model OssgCaseEvent {
+  id        String        @id @default(uuid())
+  caseId    String
+  case      OssgCase      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  action    String
+  /// The stage the case was in afterwards.
+  stage     OssgCaseStage
+  comment   String?
+  actorId   String
+  actorName String
+  createdAt DateTime      @default(now())
+
+  @@index([caseId, createdAt])
+}
+
+/// A file on a plan. Each upload is a new version; nothing is overwritten.
+model OssgDocument {
+  id             String   @id @default(uuid())
+  caseId         String
+  case           OssgCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  /// "PDF" or "CAD".
+  kind           String
+  version        Int
+  key            String
+  fileName       String
+  sizeBytes      Int
+  sha256         String
+  uploadedById   String
+  uploadedByName String
+  createdAt      DateTime @default(now())
+
+  @@unique([caseId, kind, version])
+}
+
+/// One run of record copy verification on a plan's PDF.
+model OssgVerification {
+  id          String   @id @default(uuid())
+  caseId      String
+  case        OssgCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  documentId  String
+  /// The plan's version when checked: a later change of shape makes this old.
+  caseVersion Int
+  /// "PASSED", "FAILED" or "NEEDS_REVIEW".
+  status      String
+  score       Float?
+  problems    String[]
+  createdAt   DateTime @default(now())
+
+  @@index([caseId, createdAt])
+}
+
+/// A Surveyor General’s signature. Never changed or deleted: replaced by a
+/// newer one, or retired.
+model OssgSignature {
+  id            String      @id @default(uuid())
+  officerId     String
+  officer       OssgOfficer @relation(fields: [officerId], references: [id])
+  name          String
+  designation   String
+  effectiveFrom DateTime    @db.Date
+  imageKey      String
+  sha256        String
+  retiredAt     DateTime?
+  createdByName String
+  createdAt     DateTime    @default(now())
+
+  documents OssgSignedDocument[]
+
+  @@index([officerId, retiredAt])
+}
+
+/// A signed plan as it was on the day. The public page reads only this row, so
+/// nothing done later changes what it shows.
+model OssgSignedDocument {
+  id       String   @id @default(uuid())
+  /// Unguessable: the address in the QR code.
+  publicId String   @unique
+  caseId   String   @unique
+  case     OssgCase @relation(fields: [caseId], references: [id])
+
+  planNumber String?
+  nameOnPlan String
+  areaSqm    Float
+  crs        String
+  corners    Json
+
+  signatureId     String
+  signature       OssgSignature @relation(fields: [signatureId], references: [id])
+  signatureSha256 String
+  signatoryName   String
+  designation     String
+  signedById      String
+  signedAt        DateTime      @default(now())
+
+  /// The address printed in the QR code.
+  verifyUrl    String
+  key          String
+  sizeBytes    Int
+  sha256       String
+  sourceSha256 String
+}
+
+enum OssgClearanceStatus {
+  DRAFT
+  /// The surveyor's route only, from here until approved.
+  SUBMITTED
+  QUERIED
+  APPROVED
+  /// Ended by the Super Admin with a reason; nothing is refunded.
+  CLOSED
+}
+
+enum OssgClearanceSource {
+  /// A Clearance Officer prepares it alone.
+  DIRECT
+  /// The surveyor applies in Surfboard and pays.
+  SURFBOARD
+}
+
+/// A Clearance of pillars and plan numbers: by the direct route (a Clearance
+/// Officer prepares and approves it alone) or applied for by a surveyor in
+/// Surfboard (`source`).
+model OssgClearance {
+  id      String              @id @default(uuid())
+  source  OssgClearanceSource @default(DIRECT)
+  /// Set by the first plan: every plan of one Clearance is in one state.
+  stateId String?
+  status  OssgClearanceStatus @default(DRAFT)
+  /// The Clearance Number, given at approval.
+  number  String?             @unique
+
+  /// The only surveyor detail that is required.
+  surconNumber    String
+  surveyorName    String?
+  surveyorEmail   String?
+  surveyorCompany String?
+  surveyorPhone   String?
+
+  /// The receipt attached now: one receipt file serves one Clearance.
+  receiptSha256 String? @unique
+
+  createdById   String
+  createdByName String
+  /// Goes up with each change, so an approval cannot cover an older draft.
+  version       Int    @default(1)
+
+  approvedAt       DateTime?
+  /// What the fee table said at approval, in naira. Nothing is charged here.
+  clearanceFee     Float?
+  chartingFee      Float?
+  feeVersion       Int?
+  toleranceVersion Int?
+  numberingVersion Int?
+
+  /// The surveyor's Surfboard account: a stored id, not a relation.
+  surveyorUserId String?
+  /// The Layout Plan (a Surfboard plan id) locked by this application, and what
+  /// it looked like when it was submitted.
+  layoutPlanId   String?
+  layoutSnapshot Json?
+  submittedAt    DateTime?
+  closedAt       DateTime?
+  closedReason   String?
+  closedByName   String?
+
+  plans     OssgClearancePlan[]
+  files     OssgClearanceFile[]
+  approvals OssgClearanceApproval[]
+  queries   OssgClearanceQuery[]
+  payments  OssgClearancePayment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, approvedAt])
+  @@index([createdById, status])
+  @@index([source, status, submittedAt])
+  @@index([surveyorUserId, status])
+  @@index([layoutPlanId])
+}
+
+/// One officer's approval of a Surfboard application. An answer to a query
+/// voids them, so both officers approve again.
+model OssgClearanceApproval {
+  id          String        @id @default(uuid())
+  clearanceId String
+  clearance   OssgClearance @relation(fields: [clearanceId], references: [id], onDelete: Cascade)
+  /// CLEARANCE_CHARTING or CLEARANCE_OFFICER.
+  role        String
+  officerId   String
+  officerName String
+  createdAt   DateTime      @default(now())
+  voidedAt    DateTime?
+
+  @@index([clearanceId, role])
+}
+
+/// A question to the surveyor. The application stops for both officers until
+/// it is answered.
+model OssgClearanceQuery {
+  id           String        @id @default(uuid())
+  clearanceId  String
+  clearance    OssgClearance @relation(fields: [clearanceId], references: [id], onDelete: Cascade)
+  raisedByRole String
+  officerId    String
+  officerName  String
+  text         String
+  createdAt    DateTime      @default(now())
+  answeredAt   DateTime?
+  answerText   String?
+
+  @@index([clearanceId, answeredAt])
+}
+
+/// A verified payment. One Remita payment (its RRR) pays for one thing.
+model OssgClearancePayment {
+  id               String        @id @default(uuid())
+  clearanceId      String
+  clearance        OssgClearance @relation(fields: [clearanceId], references: [id], onDelete: Cascade)
+  /// "INITIAL", or "TOP_UP" when an answer raised the fee.
+  kind             String
+  rrr              String        @unique
+  amountDue        Float
+  amountPaid       Float
+  lasgReceiptUrl   String
+  remitaReceiptUrl String
+  verifiedAt       DateTime      @default(now())
+
+  @@index([clearanceId])
+}
+
+/// One plan of a Clearance. Its id is the parcel's `planRef` in the pillar
+/// register and in plan numbers.
+model OssgClearancePlan {
+  id           String        @id @default(uuid())
+  clearanceId  String
+  clearance    OssgClearance @relation(fields: [clearanceId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3: the order the plans were added in.
+  position     Int
+  /// "PLOT" or "APARTMENT".
+  propertyType String
+  /// What the plan number asks for, in the format's order:
+  /// [{ "label": "Block Number", "value": "1" }]. A list, as jsonb reorders keys.
+  values       Json
+  crs          String
+  /// [{ easting, northing }] in order around the parcel.
+  corners      Json
+  /// The officer's choice for a corner matching several pillars.
+  picks        Json?
+  areaSqm      Float
+  areaId       String
+  area         OssgAdminArea @relation(fields: [areaId], references: [id])
+  /// Given at approval, one for each corner.
+  pillarLabels String[]
+  planNumber   String?
+  /// Every corner already had a number when it was approved: worth a look.
+  allKnown     Boolean       @default(false)
+
+  /// The Surfboard plan this one was made from (a stored id), and what it held
+  /// when it was submitted. Only on the surveyor's route.
+  surfboardPlanId    String?
+  snapshot           Json?
+  /// The number the surveyor had typed, kept when the official one replaces it.
+  previousPlanNumber String?
+
+  /// A direct Clearance plan linked to the plan the surveyor later added in
+  /// Surfboard (`surfboardPlanId` then names it): when, and the Surfboard account
+  /// that asked. See ossg/docs/link-back.md.
+  linkedAt       DateTime?
+  linkedByUserId String?
+
+  files OssgClearanceFile[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([clearanceId, position])
+  @@index([surfboardPlanId])
+}
+
+/// A file of a Clearance. Each upload is a new version; nothing is overwritten.
+model OssgClearanceFile {
+  id             String             @id @default(uuid())
+  clearanceId    String
+  clearance      OssgClearance      @relation(fields: [clearanceId], references: [id], onDelete: Cascade)
+  /// Null for the receipt.
+  planId         String?
+  plan           OssgClearancePlan? @relation(fields: [planId], references: [id], onDelete: Cascade)
+  /// "PDF", "CAD" or "RECEIPT".
+  kind           String
+  version        Int
+  key            String
+  fileName       String
+  sizeBytes      Int
+  sha256         String
+  uploadedById   String
+  uploadedByName String
+  createdAt      DateTime           @default(now())
+
+  @@index([clearanceId, planId, kind])
+}

@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+prisma/generated
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+next-env.d.ts
+coverage
+
+# Written by `next dev` for AI agents; nothing here is hand-written
+AGENTS.md

@@ -1,0 +1,20 @@
+node_modules
+.next
+out
+prisma/generated
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+.git
+.agents
+.gemini
+public
+dist
+build
+coverage
+*.min.js
+*.min.css
+
+# Generated, or recorded from the real server: byte-for-byte copies that tests compare.
+docs/mobile/openapi.json
+lib/mobile/contract/__fixtures__

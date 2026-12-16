@@ -1,0 +1,117 @@
+# Regularization (phase 2)
+
+A Zonal Officer prepares a plan, an Examination Officer checks it and the
+Surveyor General signs it. No fee, and Surfboard plays no part.
+
+## Stages
+
+| Stage                    | Who                              | May do                                                   |
+| :----------------------- | :------------------------------- | :------------------------------------------------------- |
+| With Zonal Officer       | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, submit |
+| With Examination Officer | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment    |
+| With Surveyor General    | Surveyor General                 | Sign, or return to either earlier stage                  |
+| Signed                   | nobody                           | The signed file is downloaded and checked by its QR code |
+
+A plan returned to the Zonal Officer passes examination again.
+
+## Rules
+
+- **Area.** The boundary layer decides: the area with the largest overlap, then
+  the lowest id. The officer responsible is the one assigned to the narrowest
+  area around it (ward, then LCDA, LGA, state). Nobody else may act on it.
+- **Numbers** are given when the plan is created, inside one transaction with it.
+  Changing the shape later keeps matching pillar numbers, numbers new corners and
+  frees unused ones. The plan number stays, even if the area changes.
+- **Coordinates** are projected metres in EPSG:26331 or EPSG:26332, typed, pasted
+  from AutoCAD or loaded from a CSV.
+- **Files** are private. Each upload is a new version with its SHA-256.
+
+## The drawing check
+
+Record copy verification (Surfboard's engine) runs on the server when a PDF is
+uploaded and again when the plan is sent on. It compares the drawing's reference
+coordinate, bearings, distances and area with the plan's coordinates, and looks
+for the plan number and every pillar number. Tolerances are a setting.
+
+| Result       | Means                                               | Sent on?                   |
+| :----------- | :-------------------------------------------------- | :------------------------- |
+| Passed       | Everything found and within tolerance               | Yes                        |
+| Failed       | Something missing or different; the screen lists it | No                         |
+| Needs review | The PDF has no readable text (a scan)               | Yes, for a person to check |
+
+## Approving and returning
+
+- The Examination Officer approves or returns. Approving checks the drawing again,
+  so a replaced file that fails cannot go on.
+- The Surveyor General returns to the Zonal Officer or to the Examination Officer.
+- A return needs a comment. The plan is marked "Returned", comes first in the
+  queue of whoever holds it, and they are told.
+- The Super Admin keeps a list of saved comments (Settings); an officer picks from
+  it and may edit the text before returning.
+
+## Signing
+
+- Only the Surveyor General, from their own account, typing the password again.
+  Five wrong passwords in 15 minutes stop further tries.
+- The Super Admin adds the signature (Signatures page): image, name, designation
+  and the day it takes effect. It is never changed: a newer one replaces it.
+- The drawing's one page is drawn at 300 DPI, the signature and a QR code are
+  drawn onto it at the positions in Settings, and that picture is the signed PDF.
+- Recorded with it: the name and designation that day, the time, and the SHA-256
+  of the signature image, the source drawing and the signed file.
+- The Examination Officer and the Surveyor General download it.
+
+## The public page
+
+`/verify/{id}`, the address in the QR code, with no sign-in. It shows the plan
+number, the name on the plan, the area, the signing date, the Surveyor General's
+name and the parcel on a map (which can be hidden). Nothing else: no files, no
+contacts, no list. 60 requests in 5 minutes from one address.
+
+## Maps
+
+- **Map viewer** (`/ossg/regularization/map`): every Regularization plan, whatever
+  the officer's area. Grey with Examination, blue with the Surveyor General,
+  green signed, red returned.
+- Each plan has Show map / Hide map.
+- Plan number and stage appear on a parcel when zoomed in, pillar numbers when
+  zoomed in further. A label that would cover another is left out until the map
+  is closer. Pressing a parcel in the viewer opens it.
+- Streets are from OpenStreetMap.
+
+## Choices made where the plan was silent
+
+Change any of these by saying so.
+
+- One Regularization covers **one parcel**, so it has one plan number.
+- Only officers with a Regularization role can open these plans. The Super Admin
+  needs a role too.
+- Every Regularization officer can read every plan; acting is by area.
+- Changing the coordinates clears the earlier verification result.
+- A scanned PDF can be sent on, marked for review, rather than being blocked.
+- Surfboard warns when the reference coordinate is not on the first corner; OSSG
+  does not treat that as a failure.
+- Both a CAD file (DWG or DXF) and a PDF are needed to send a plan on.
+- A drawing that fails the check cannot be approved either.
+- Saved comments are one list for everyone, kept by the Super Admin. Officers do
+  not keep their own.
+- When nobody can take a plan at the next stage, the Super Admins are told.
+- Signing happens while the Surveyor General waits, not in a background job (the
+  hosting plan has none that runs on demand).
+- A plan still with the Zonal Officer is on the map as a grey outline, so it can
+  be told from a plan that has been sent on.
+- The viewer draws the newest 2,000 plans.
+- A drawing of more than one page cannot be signed.
+- A very large sheet is drawn coarser than 300 DPI (60 million pixels at most).
+- The name and designation are recorded but not written on the page: the
+  signature image and the QR code are all that is added.
+
+## Built in five pieces
+
+1. Zonal Officer: coordinates, area, numbering. **Built.**
+2. Documents, record copy verification, submission. **Built.** Uploading straight
+   to the real bucket has not been tried: its CORS rules must allow `PUT`.
+3. Examination and Surveyor General returns, saved comments. **Built.**
+4. Signing, signature profiles, the signed PDF and the public page. **Built.**
+   Placement has not been tried on a real survey sheet.
+5. Maps. **Built.**
