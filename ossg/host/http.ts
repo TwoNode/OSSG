@@ -2,6 +2,7 @@
 export { withAuth } from "@/lib/api/withAuth";
 export { validateBody } from "@/lib/api/validate";
 export {
+  ApiError,
   ConflictError,
   ForbiddenError,
   NotFoundError,

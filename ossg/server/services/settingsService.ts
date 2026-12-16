@@ -135,15 +135,17 @@ export async function getSettingHistory(key: OssgSettingKey) {
 
 /** What still has to be set before real applications are accepted. */
 export async function getReadiness(): Promise<string[]> {
-  const [code, missingAbbreviations, surveyorGenerals] = await Promise.all([
-    getSetting("clearance.revenueCode"),
-    prisma.ossgAdminArea.count({
-      where: { level: { in: ["STATE", "LGA", "LCDA"] }, abbreviation: null },
-    }),
-    prisma.ossgOfficerRole.count({
-      where: { role: "SURVEYOR_GENERAL", officer: { isActive: true } },
-    }),
-  ]);
+  const [code, address, missingAbbreviations, surveyorGenerals] =
+    await Promise.all([
+      getSetting("clearance.revenueCode"),
+      getSetting("verification.baseUrl"),
+      prisma.ossgAdminArea.count({
+        where: { level: { in: ["STATE", "LGA", "LCDA"] }, abbreviation: null },
+      }),
+      prisma.ossgOfficerRole.count({
+        where: { role: "SURVEYOR_GENERAL", officer: { isActive: true } },
+      }),
+    ]);
   const areas = await prisma.ossgAdminArea.count();
 
   const problems: string[] = [];
@@ -159,6 +161,12 @@ export async function getReadiness(): Promise<string[]> {
   }
   if (surveyorGenerals === 0) {
     problems.push("No officer has the Surveyor General role.");
+  }
+  // Not a bar to applications, but it cannot be corrected on a plan once signed.
+  if (address.version === 0) {
+    problems.push(
+      "The public verification address has not been confirmed. Every signed plan carries it in its QR code."
+    );
   }
   return problems;
 }
