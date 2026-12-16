@@ -116,9 +116,20 @@ export async function holdPlans(input: HoldInput): Promise<void> {
 export const claimPayment = (applicationId: string, rrr: string) =>
   callSurfboard("POST", `/holds/${applicationId}/payments`, { rrr });
 
-/** Frees the plans: the application was closed, or saving it failed. */
-export const releaseHold = (applicationId: string) =>
-  callSurfboard("DELETE", `/holds/${applicationId}`);
+/**
+ * Frees the plans: the application was closed, or saving it failed. The
+ * payment reference stays spent (the Office keeps the money) unless `unspent`
+ * is set, which says the application was never saved, so the surveyor may use
+ * the same receipts again.
+ */
+export const releaseHold = (
+  applicationId: string,
+  options: { unspent?: boolean } = {}
+) =>
+  callSurfboard(
+    "DELETE",
+    `/holds/${applicationId}${options.unspent ? "?unspent=1" : ""}`
+  );
 
 /** A query is open (QUERIED, plans stay locked) or answered (SUBMITTED). */
 export const setHoldState = (

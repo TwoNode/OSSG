@@ -27,23 +27,22 @@ PostgreSQL + PostGIS database**, and talks to Surfboard over a signed API.
 
 ## Not done: the TwoNode side (a separate pull request there)
 
-1. **Partner API in Surfboard** (`/api/v1/partner/ossg/*`, contract in
+1. **Partner API in Surfboard** (BUILT 2026-12-15 in the TwoNode repository, branch `feat/surfboard-ossg-partner`, `surfboard/clearanceLink/`; 23 tests against Postgres, including real routes signed as OSSG signs; open as draft PR TwoNode/twonode#659) (`/api/v1/partner/ossg/*`, contract in
    `ossg/docs/surfboard-link.md`): signature check, plan numbers, surveyors,
    receipts (`checkReceiptPair`), plan reads, file links, the hold table and its
    enforcement on every Surfboard write path (today `planLocks.ts` queries OSSG
    tables, which no longer exist there), `OPEN_CLEARANCE` from its own holds.
-2. **Surfboard's surveyor pages** (`/surfboard/dashboard/clearance/*`) calling a
-   thin Surfboard route that signs and forwards to OSSG's partner routes.
+2. **Surfboard's surveyor pages** (BUILT 2026-12-15 in the TwoNode repository, branch `feat/surfboard-clearance-pages`, draft PR TwoNode/twonode#660 on top of #659: `/surfboard/dashboard/clearance/*` and six routes under `/api/v1/surfboard/clearance/*` that check the session, CSRF and subscription, then sign and forward to OSSG's partner routes). Run for real once, with both products on local Postgres databases: list, options (OSSG calling Surfboard's partner API back), preview refusals, a bad body, and Surfboard's call to `/link` all answered correctly. A full submit (receipts, the hold, approval) was **not** run for real: it needs the Office's settings and a real Remita receipt. The pages have no map or corner sketch yet.
 3. **Remove OSSG from TwoNode**: `ossg/`, `app/(projects)/(ossg)`, `app/api/v1/ossg`,
    `prisma/schema/ossg.prisma` and its migrations (not yet on staging or
    production: PR #656 was never merged, so no data exists there), the host edits
    listed in the old `ossg/README.md` ("Host files that were changed for OSSG"),
    `Platform.OSSG`, `public/OSSG_Logo.png` (Surfboard's MDA screens use it; keep a copy).
-4. **Link-back** (phase 6, built here): Surfboard calls OSSG's `/link` route when a surveyor adds or changes a plan or their SURCON number, and implements `POST /plans/{id}/link` (`ossg/docs/link-back.md`). Surfboard's Certificate of Deposit screens stay where they are; OSSG's landing card opens them from `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`.
+4. **Link-back** (phase 6, built here; Surfboard's half BUILT 2026-12-15 on the same TwoNode branch): Surfboard calls OSSG's `/link` route when a surveyor adds or changes a plan or their SURCON number, and implements `POST /plans/{id}/link` (`ossg/docs/link-back.md`). Surfboard's Certificate of Deposit screens stay where they are; OSSG's landing card opens them from `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`.
 
 ## Not done: running it
 
-- No GitHub repository exists yet; nothing is pushed.
+- The repository exists (TwoNode/OSSG, private).
 - No deployment: pick the host (Vercel project or other), set the variables in
   `.env.example`, point a domain at it, run `npx prisma migrate deploy`, then
   `npm run create-super-admin`.
