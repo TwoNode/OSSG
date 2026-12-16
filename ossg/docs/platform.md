@@ -57,8 +57,11 @@ else saved first.
 | `text.paymentNotice`      | Warnings shown before payment                      | Draft wording                               |
 
 The Settings screen lists what is still missing before real applications can be
-accepted. Surveyor General profiles (signature images) and reusable comments are
-not built yet; they come with Regularization.
+accepted. It also warns while the public verification address is still its
+starting value and nobody has confirmed it, because that address goes into the QR
+code of every signed plan and cannot be changed on a plan already signed. Saving
+it, or pressing Confirm on the unchanged value, clears the warning. The warning
+does not stop applications.
 
 **Fees.** The area is rounded up to a whole square metre. Rows must follow on
 without gaps or overlaps. Past the last row, each further block adds the step

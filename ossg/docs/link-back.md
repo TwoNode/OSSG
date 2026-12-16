@@ -67,7 +67,7 @@ Pillar numbers are written to the Surfboard plan **only** when its own pillars a
 the cleared plan's corners, in the same order, to the centimetre. Otherwise only
 the plan number and the CLEARED mark are written.
 
-## Surfboard's side (TwoNode, not built)
+## Surfboard's side (built, in TwoNode)
 
 `POST /api/v1/partner/ossg/plans/{planId}/link`
 `{ surveyorUserId, clearanceNumber, planNumber, pillarLabels | null }`: in one

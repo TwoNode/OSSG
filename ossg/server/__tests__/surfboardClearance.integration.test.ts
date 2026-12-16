@@ -28,8 +28,11 @@ vi.mock(
   async () =>
     (await import("@/ossg/server/__tests__/fakeSurfboard")).receiptsModule
 );
+const mails = vi.hoisted(() => [] as { subject: string; text: string }[]);
 vi.mock("@/ossg/host/mail", () => ({
-  sendMail: async () => undefined,
+  sendMail: async (mail: { subject: string; text: string }) => {
+    mails.push(mail);
+  },
   getSiteUrl: () => "http://localhost",
 }));
 
@@ -383,6 +386,13 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
     expect(after.status).toBe("APPROVED");
     expect(after.plans[0].planNumber).toBeTruthy();
     expect(after.plans[0].pillarLabels).toHaveLength(4);
+
+    const told = mails.findLast((m) =>
+      m.subject.startsWith("Clearance approved")
+    );
+    expect(told?.text).toContain(
+      `plan number ${after.plans[0].planNumber}. Pillar numbers ${after.plans[0].pillarLabels.join(", ")}.`
+    );
 
     const plan = fake.plans.get(a)!;
     expect(plan.planNumber).toBe(after.plans[0].planNumber);

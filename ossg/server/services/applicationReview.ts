@@ -259,13 +259,15 @@ export async function approveApplication(
           link: `/ossg/surfboard-clearance/${id}`,
         },
       ]);
-      return { number: null, finished: false, found };
+      return { number: null, finished: false, found, given: [] };
     }
 
     const fees = await getSetting("clearance.fees", tx);
     const prefix = await getSetting("clearance.numberPrefix", tx);
     let versions = { tolerance: 0, numbering: 0 };
     const official: OfficialNumbers[] = [];
+    /** What the surveyor is told: each survey with its new numbers. */
+    const given: string[] = [];
     for (const plan of found.plans) {
       const picks = {
         ...((plan.picks ?? {}) as Record<string, string>),
@@ -306,6 +308,9 @@ export async function approveApplication(
       });
       const snapshot = plan.snapshot as unknown as PlanSnapshot;
       const labels = numbered.pillars.map((p) => p.label);
+      given.push(
+        `${snapshot.surveyTitle}: plan number ${planNumber?.number ?? snapshot.planNumber}. Pillar numbers ${labels.join(", ")}.`
+      );
       if (plan.surfboardPlanId) {
         official.push({
           planId: plan.surfboardPlanId,
@@ -365,7 +370,7 @@ export async function approveApplication(
         ),
       },
     });
-    return { number, finished: true, found };
+    return { number, finished: true, found, given };
   });
 
   if (result.finished) {
@@ -375,7 +380,8 @@ export async function approveApplication(
       subject: `Clearance approved: ${result.number}`,
       lines: [
         `Your Clearance application was approved. Its Clearance Number is ${result.number}.`,
-        "The official plan and pillar numbers are now on your plans in Surfboard.",
+        ...result.given,
+        "The official plan numbers are now on your plans in Surfboard.",
       ],
       path: surveyorPath(id),
     });

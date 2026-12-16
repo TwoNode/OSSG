@@ -18,7 +18,8 @@ export function AreaAssignment({
   role: OssgRoleName;
   onSaved: () => void;
 }) {
-  const [areas, setAreas] = useState<AreaRow[]>([]);
+  // Undefined until the list has arrived, so "load the areas first" is not shown meanwhile.
+  const [areas, setAreas] = useState<AreaRow[]>();
   const [chosen, setChosen] = useState<Set<string>>(
     () =>
       new Set(
@@ -35,8 +36,8 @@ export function AreaAssignment({
   }, []);
 
   const labelled = useMemo(() => {
-    const byId = new Map(areas.map((a) => [a.id, a]));
-    return areas.map((a) => ({ ...a, path: areaPath(a, byId) }));
+    const byId = new Map((areas ?? []).map((a) => [a.id, a]));
+    return (areas ?? []).map((a) => ({ ...a, path: areaPath(a, byId) }));
   }, [areas]);
 
   const matches = labelled.filter((a) =>
@@ -69,7 +70,11 @@ export function AreaAssignment({
           <Notice tone={status.ok ? "success" : "error"}>{status.text}</Notice>
         </div>
       )}
-      {areas.length === 0 ? (
+      {!areas ? (
+        !status && (
+          <p className="mt-2 text-sm text-muted-foreground">Loading areas…</p>
+        )
+      ) : areas.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">
           Load the administrative areas on the Areas page first.
         </p>

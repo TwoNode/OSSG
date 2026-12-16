@@ -47,8 +47,10 @@ by `source` (`DIRECT` or `SURFBOARD`). Every read of the direct route filters on
    `complete` once for all the plans; if Surfboard refuses (a number is already
    taken) nothing is saved here and the officer can try again. The plan's number
    becomes the official one (the surveyor's own is kept in `previousPlanNumber`). When the corners were the plan's own
-   pillars in order, each pillar's `pillarNumber` is replaced too. The surveyor is
-   emailed.
+   pillars in order (the coordinates box was left empty), each pillar's
+   `pillarNumber` is replaced too; pasted coordinates never change them. The
+   surveyor is emailed each plan's official number and pillar numbers, and the
+   application's page in Surfboard shows both.
 
 ## Queries
 
@@ -85,17 +87,17 @@ application is with the officers (`OPEN_CLEARANCE`; Surfboard checks its own hol
 
 ## Where things are
 
-| What              | Where                                                                                                                                                                          |
-| :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rules (pure)      | `domain/surfboardClearance.ts`, `domain/shapeCheck.ts`, `domain/applicationViews.ts`                                                                                           |
-| Checking and fees | `server/services/applicationEvaluate.ts`                                                                                                                                       |
-| Surveyor side     | `server/services/applicationService.ts` (`applyOptions`, `previewApplication`, `submitApplication`, `listMine`, `getMine`, `answerQuery`)                                      |
-| Officers' side    | `server/services/applicationReview.ts` (`reviewQueue`, `reviewDetail`, `fileLink`, `approveApplication`, `raiseQuery`, `closeApplication`, `applicationMap`)                   |
-| Views             | `server/services/applicationView.ts`                                                                                                                                           |
-| Locks, payments   | `server/services/planLocks.ts`, `server/services/payments.ts`                                                                                                                  |
-| Host adapters     | `host/receipts.ts`, `host/surfboardPlans.ts`, `host/surfboardClient.ts`                                                                                                        |
-| Routes            | surveyor (called by Surfboard's server, signed) `/api/v1/partner/surfboard/clearance/*`; officers `/api/v1/ossg/surfboard-clearance/*`                                         |
-| Pages             | surveyor `/surfboard/dashboard/clearance/*` (in Surfboard; the screens are in `handoff/surfboard-screens/`); officers `/ossg/surfboard-clearance/*` ([`access.md`](access.md)) |
+| What              | Where                                                                                                                                                        |
+| :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rules (pure)      | `domain/surfboardClearance.ts`, `domain/shapeCheck.ts`, `domain/applicationViews.ts`                                                                         |
+| Checking and fees | `server/services/applicationEvaluate.ts`                                                                                                                     |
+| Surveyor side     | `server/services/applicationService.ts` (`applyOptions`, `previewApplication`, `submitApplication`, `listMine`, `getMine`, `answerQuery`)                    |
+| Officers' side    | `server/services/applicationReview.ts` (`reviewQueue`, `reviewDetail`, `fileLink`, `approveApplication`, `raiseQuery`, `closeApplication`, `applicationMap`) |
+| Views             | `server/services/applicationView.ts`                                                                                                                         |
+| Locks, payments   | `server/services/planLocks.ts`, `server/services/payments.ts`                                                                                                |
+| Host adapters     | `host/receipts.ts`, `host/surfboardPlans.ts`, `host/surfboardClient.ts`                                                                                      |
+| Routes            | surveyor (called by Surfboard's server, signed) `/api/v1/partner/surfboard/clearance/*`; officers `/api/v1/ossg/surfboard-clearance/*`                       |
+| Pages             | surveyor `/surfboard/dashboard/clearance/*` (built in Surfboard's repository); officers `/ossg/surfboard-clearance/*` ([`access.md`](access.md))             |
 
 ## Choices that are mine, to confirm
 

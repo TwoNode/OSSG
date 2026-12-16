@@ -251,6 +251,7 @@ export default function SettingsScreen() {
 
           <SettingPanel
             {...panel("verification.baseUrl")}
+            confirmable
             description="Printed in QR codes. A change affects new documents only, so the old address must keep redirecting."
           >
             {(value, set) => (
