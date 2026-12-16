@@ -17,3 +17,8 @@ pnpm test                         # unit tests; add OSSG_TEST_DATABASE_URL for t
 ```
 
 Node 24, Next.js 16, Prisma 6, PostgreSQL with PostGIS.
+
+## Branches
+
+`dev` → `main` → `prod`, each step a pull request. Work branches off `dev` and goes
+back into it; do not commit to `main` or `prod` directly.
