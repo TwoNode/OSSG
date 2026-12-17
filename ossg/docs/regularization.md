@@ -61,8 +61,12 @@ for the plan number and every pillar number. Tolerances are a setting.
 
 ## Signing
 
-- Only the Surveyor General, from their own account, typing the password again.
-  Five wrong passwords in 15 minutes stop further tries.
+- Only the Surveyor General, from their own account. The password is not asked for
+  to begin with: the Super Admin can turn **Ask for the password when signing** on
+  in Settings as extra security. While it is on, the Surveyor General types their
+  password again for every plan, and five wrong passwords in 15 minutes stop further
+  tries. While it is off nothing but the click signs, and a signed plan cannot be
+  changed.
 - The Super Admin adds the signature (Signatures page): image, name, designation
   and the day it takes effect. It is never changed: a newer one replaces it.
 - The drawing's one page is drawn at 300 DPI, the signature and a QR code are

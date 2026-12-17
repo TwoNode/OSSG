@@ -250,6 +250,22 @@ export default function SettingsScreen() {
           </SettingPanel>
 
           <SettingPanel
+            {...panel("signing.requirePassword")}
+            description="Off: the Surveyor General signs without typing a password. On: they type their password each time, as extra security."
+          >
+            {(value, set) => (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={value}
+                  onChange={(e) => set(e.target.checked)}
+                />
+                Ask for the password when signing
+              </label>
+            )}
+          </SettingPanel>
+
+          <SettingPanel
             {...panel("verification.baseUrl")}
             confirmable
             description="Printed in QR codes. A change affects new documents only, so the old address must keep redirecting."

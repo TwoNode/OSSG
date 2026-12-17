@@ -79,6 +79,7 @@ else saved first.
 | `verification.tolerances` | How close a drawing must be to the coordinates     | Surfboard's values                          |
 | `comments.reusable`       | Comments offered when returning a plan             | None                                        |
 | `signing.placement`       | Where the QR code and signature go                 | Measured from the sample plan               |
+| `signing.requirePassword` | Ask the Surveyor General for the password to sign  | Off                                         |
 | `verification.baseUrl`    | Address printed in QR codes                        | `https://lagos.surveyorgeneral.org/verify/` |
 | `text.paymentNotice`      | Warnings shown before payment                      | Draft wording                               |
 
