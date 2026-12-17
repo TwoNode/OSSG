@@ -33,6 +33,7 @@ import {
   type TurnstileHandle,
 } from "@/components/security/TurnstileWidget";
 import { WEB_LOGIN_TURNSTILE_ACTION } from "@/lib/auth/loginChallenge";
+import { safeReturnTo } from "@/lib/auth/safeReturnTo";
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -154,10 +155,7 @@ function NativeAuthCardInner({
   // role's default dashboard. Restricted to a same-origin relative path —
   // never follow an absolute/protocol-relative URL from a query param.
   const returnTo = searchParams.get("post_login_redirect_url");
-  const safeReturnTo =
-    returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")
-      ? returnTo
-      : null;
+  const safeReturn = safeReturnTo(returnTo);
 
   const dark = accentDark ?? accent;
   // accentDark is a near-black navy for every product — fine on the light
@@ -262,8 +260,8 @@ function NativeAuthCardInner({
       // already fetches a fresh RSC payload for the destination route on
       // its own, so refresh() was redundant here even when it didn't race.
       router.push(
-        mode === "login" && safeReturnTo
-          ? safeReturnTo
+        mode === "login" && safeReturn
+          ? safeReturn
           : resolveRedirect(result.data.role)
       );
     } catch {

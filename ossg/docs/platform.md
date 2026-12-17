@@ -63,6 +63,12 @@ is. The wording is only what the platform does today: change it there when a ser
 changes. Like the rest of the site it is kept out of search engines
 (`next.config.mjs`).
 
+The tab icon is the middle of the seal (the compass and the instrument, without the
+ring of writing, which cannot be read that small) on a white rounded square. It is
+three files in `app/`: `favicon.ico` (16, 32 and 48 pixels), `icon.png` (512) and
+`apple-icon.png` (180, for a phone's home screen). Next adds the tags for them by
+itself. To change the icon, replace those three files.
+
 ## Officers and roles
 
 Officer accounts are separate from every other account in other products. A Super
@@ -82,6 +88,14 @@ charting).
   demote themselves. The first is made on `/ossg/setup`, with the `SETUP_TOKEN`
   setting; that page works only while there is none.
 - A session lasts one day.
+- Opening a page without being signed in sends the officer to the sign-in page, and
+  signing in brings them back to that page, with its query (`loginUrlFor`, which puts
+  it in the address as `post_login_redirect_url`). The start page, the sign-in pages
+  and anything outside the platform are not places to come back to: they go to the
+  start page for the officer's role. The sign-in page follows only a plain path on
+  this site (`lib/auth/safeReturnTo.ts`): an address on another site, a `//` or a
+  `/\` start, or a control character is ignored. A session that ends while a page is
+  open does not move the officer; the next screen that needs the server shows its error.
 
 ## Areas
 
