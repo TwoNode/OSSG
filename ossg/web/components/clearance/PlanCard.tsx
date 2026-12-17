@@ -68,7 +68,7 @@ export function PlanCard({
       )}
       {plan.linked && (
         <p className="mb-3 text-sm text-muted-foreground">
-          The surveyor has linked this plan in Surfboard.
+          The surveyor has linked this plan.
         </p>
       )}
       <PlanSketch

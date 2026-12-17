@@ -50,14 +50,14 @@ export const LINK_MESSAGES: Record<LinkReason, string> = {
   NOT_FOUND:
     "No plan cleared directly by the Office has this number. Check the plan number.",
   ALREADY_LINKED:
-    "The plan with this number is already linked to another Surfboard plan.",
+    "The plan with this number is already linked to another plan.",
   NO_SURCON:
     "Add your SURCON number to your account, then try again. It must match the one on the Clearance.",
   SURVEYOR_MISMATCH:
     "The SURCON number on your account is not the one on this Clearance. Check your SURCON number.",
   SHAPE_MISMATCH:
     "The shape of this plan is not the shape that was cleared. Check its coordinates.",
-  REFUSED: "Surfboard could not mark this plan as cleared. Try again later.",
+  REFUSED: "The plan could not be marked as cleared. Try again later.",
 };
 
 export type LinkResult =

@@ -34,11 +34,11 @@ export default function ReviewQueueScreen() {
   return (
     <div>
       <PageHeading
-        title="Clearance from Surfboard"
-        description="Applications surveyors sent through Surfboard, oldest first."
+        title="Clearance applications"
+        description="Applications sent by surveyors, oldest first."
         action={
           <Button asChild variant="outline">
-            <Link href="/ossg/surfboard-clearance/map">Map viewer</Link>
+            <Link href="/ossg/clearance-applications/map">Map viewer</Link>
           </Button>
         }
       />
@@ -100,7 +100,7 @@ function List() {
               return (
                 <li key={row.id}>
                   <Link
-                    href={`/ossg/surfboard-clearance/${row.id}`}
+                    href={`/ossg/clearance-applications/${row.id}`}
                     className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 hover:bg-muted"
                   >
                     <span className="min-w-0">

@@ -87,7 +87,7 @@ export function accessMessages(
       after.directRoute
         ? {
             title: "Direct route allowed",
-            body: `${by} allowed you to start a Clearance without Surfboard and approve it without charting.`,
+            body: `${by} allowed you to start a Clearance directly and approve it without charting.`,
           }
         : {
             title: "Direct route removed",

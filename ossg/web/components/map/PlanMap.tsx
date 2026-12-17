@@ -1,9 +1,24 @@
 "use client";
 
-/** Parcels on a street map. Coordinates are longitude and latitude. */
+/**
+ * Parcels on a map, drawn the way Surfboard's map viewer draws them: on Google
+ * Roadmap, Satellite, Hybrid or Terrain (or OpenStreetMap), moved by the Lagos
+ * shift so they sit on the ground, with a search over the plans and over places.
+ * Coordinates in are longitude and latitude, as stored; the shift is applied here,
+ * once, so no screen has to remember it (ossg/docs/map-viewer.md).
+ */
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BASEMAPS,
+  DEFAULT_BASEMAP,
+  type BasemapId,
+  type Place,
+} from "@/ossg/domain/mapView";
+import { BasemapPicker } from "./BasemapPicker";
+import { shiftShape } from "./imagery";
+import { MapSearch } from "./MapSearch";
 
 export type MapShape = {
   id: string;
@@ -16,26 +31,41 @@ export type MapShape = {
   label?: string;
   /** Written on the corners when zoomed in further. */
   pillars?: { label: string; at: [number, number] }[];
-  /** Shown when the parcel is pressed. */
-  popup?: { title: string; detail: string; href: string; action: string };
+  /**
+   * Shown when the parcel is pressed. Without a link, the officer may see the
+   * parcel but not open what it belongs to.
+   */
+  popup?: { title: string; detail: string; href?: string; action?: string };
 };
 
 const LABEL_ZOOM = 15;
 const PILLAR_ZOOM = 17;
+/** How close a plan or place is brought when it is chosen in the search. */
+const PLACE_ZOOM = 16;
+const PLAN_MAX_ZOOM = 19;
 
-const STREETS: maplibregl.StyleSpecification = {
+const styleFor = (basemap: BasemapId): maplibregl.StyleSpecification => ({
   version: 8,
-  sources: {
-    streets: {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: "© OpenStreetMap contributors",
-    },
-  },
-  layers: [{ id: "streets", type: "raster", source: "streets" }],
-};
+  sources: Object.fromEntries(
+    BASEMAPS.map((b) => [
+      b.id,
+      {
+        type: "raster" as const,
+        tiles: [b.tiles],
+        tileSize: 256,
+        maxzoom: b.maxzoom,
+        attribution: b.attribution,
+      },
+    ])
+  ),
+  // One layer for each, only the chosen one showing; a hidden one fetches nothing.
+  layers: BASEMAPS.map((b) => ({
+    id: `base-${b.id}`,
+    type: "raster" as const,
+    source: b.id,
+    layout: { visibility: b.id === basemap ? "visible" : "none" },
+  })),
+});
 
 const collection = (shapes: MapShape[]) => ({
   type: "FeatureCollection" as const,
@@ -46,30 +76,62 @@ const collection = (shapes: MapShape[]) => ({
   })),
 });
 
+const glowing = (ids: string[]): maplibregl.FilterSpecification => [
+  "in",
+  ["get", "id"],
+  ["literal", ids],
+];
+
+const middleOf = (shape: MapShape): [number, number] => {
+  const corners = shape.ring.slice(0, -1);
+  return [
+    corners.reduce((sum, p) => sum + p[0], 0) / corners.length,
+    corners.reduce((sum, p) => sum + p[1], 0) / corners.length,
+  ];
+};
+
 export function PlanMap({
   shapes,
   visible = true,
   label,
   className = "h-72",
+  viewer = false,
 }: {
+  /** As stored: the shift is applied here. */
   shapes: MapShape[];
   /** Whether the parcels are drawn; the map stays either way. */
   visible?: boolean;
   label: string;
   className?: string;
+  /** The full map viewer: search over plans and places, and full screen. */
+  viewer?: boolean;
 }) {
+  const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const popup = useRef<maplibregl.Popup | undefined>(undefined);
   const [map, setMap] = useState<maplibregl.Map>();
+  const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
+  const [glow, setGlow] = useState<string[]>([]);
+
+  // Where the parcels fall on the imagery.
+  const placed = useMemo(() => shapes.map(shiftShape), [shapes]);
 
   useEffect(() => {
     const created = new maplibregl.Map({
       container: box.current!,
-      style: STREETS,
+      style: styleFor(DEFAULT_BASEMAP),
       center: [3.38, 6.55],
       zoom: 9,
       attributionControl: { compact: true },
     });
     created.addControl(new maplibregl.NavigationControl(), "top-right");
+    if (viewer) {
+      // The wrapper goes full screen, not just the map, so the search stays.
+      created.addControl(
+        new maplibregl.FullscreenControl({ container: wrap.current! }),
+        "top-right"
+      );
+    }
     created.on("load", () => {
       created.addSource("shapes", { type: "geojson", data: collection([]) });
       created.addLayer({
@@ -79,6 +141,19 @@ export function PlanMap({
         paint: {
           "fill-color": ["get", "color"],
           "fill-opacity": ["get", "fill"],
+        },
+      });
+      // Under the edge, so a plan's own colour stays; filtered to the plans found.
+      created.addLayer({
+        id: "glow",
+        type: "line",
+        source: "shapes",
+        filter: glowing([]),
+        paint: {
+          "line-color": "#FACC15",
+          "line-width": 9,
+          "line-opacity": 0.85,
+          "line-blur": 1,
         },
       });
       created.addLayer({
@@ -93,14 +168,29 @@ export function PlanMap({
       setMap(undefined);
       created.remove();
     };
-  }, []);
+  }, [viewer]);
+
+  useEffect(() => {
+    if (!map) return;
+    for (const b of BASEMAPS) {
+      map.setLayoutProperty(
+        `base-${b.id}`,
+        "visibility",
+        b.id === basemap ? "visible" : "none"
+      );
+    }
+  }, [map, basemap]);
 
   useEffect(() => {
     if (!map) return;
     (map.getSource("shapes") as maplibregl.GeoJSONSource).setData(
-      collection(visible ? shapes : [])
+      collection(visible ? placed : [])
     );
-  }, [map, shapes, visible]);
+  }, [map, placed, visible]);
+
+  useEffect(() => {
+    if (map) map.setFilter("glow", glowing(visible ? glow : []));
+  }, [map, glow, visible]);
 
   // Labels are page elements, so only those in view are made.
   useEffect(() => {
@@ -140,12 +230,8 @@ export function PlanMap({
       if (zoom < LABEL_ZOOM) return;
       const view = map.getBounds();
       // Plan labels first, so they win the room over pillar numbers.
-      for (const shape of shapes) {
-        const corners = shape.ring.slice(0, -1);
-        const middle: [number, number] = [
-          corners.reduce((sum, p) => sum + p[0], 0) / corners.length,
-          corners.reduce((sum, p) => sum + p[1], 0) / corners.length,
-        ];
+      for (const shape of placed) {
+        const middle = middleOf(shape);
         if (shape.label && view.contains(middle)) {
           add(middle, shape.label, "center");
         }
@@ -153,7 +239,7 @@ export function PlanMap({
       if (zoom < PILLAR_ZOOM) return;
       // Neighbouring plans share pillars: each is written once.
       const written = new Set<string>();
-      for (const shape of shapes) {
+      for (const shape of placed) {
         for (const pillar of shape.pillars ?? []) {
           if (written.has(pillar.label) || !view.contains(pillar.at)) continue;
           written.add(pillar.label);
@@ -167,31 +253,42 @@ export function PlanMap({
       map.off("moveend", draw);
       markers.forEach((m) => m.remove());
     };
-  }, [map, shapes, visible]);
+  }, [map, placed, visible]);
 
-  useEffect(() => {
-    if (!map) return;
-    const open = (event: maplibregl.MapLayerMouseEvent) => {
-      const id = event.features?.[0]?.properties.id;
-      const popup = shapes.find((s) => s.id === id)?.popup;
-      if (!popup) return;
+  const showPopup = useCallback(
+    (shape: MapShape, at: maplibregl.LngLatLike) => {
+      if (!map || !shape.popup) return;
       // Built as elements: names are typed by people.
       const content = document.createElement("div");
       content.className = "space-y-1 text-sm text-gray-900";
       const title = document.createElement("p");
       title.className = "font-semibold";
-      title.textContent = popup.title;
+      title.textContent = shape.popup.title;
       const detail = document.createElement("p");
-      detail.textContent = popup.detail;
-      const link = document.createElement("a");
-      link.className = "font-semibold text-[#0F6B4F] underline";
-      link.href = popup.href;
-      link.textContent = popup.action;
-      content.append(title, detail, link);
-      new maplibregl.Popup()
-        .setLngLat(event.lngLat)
+      detail.textContent = shape.popup.detail;
+      content.append(title, detail);
+      if (shape.popup.href && shape.popup.action) {
+        const link = document.createElement("a");
+        link.className = "font-semibold text-[#0F6B4F] underline";
+        link.href = shape.popup.href;
+        link.textContent = shape.popup.action;
+        content.append(link);
+      }
+      popup.current?.remove();
+      popup.current = new maplibregl.Popup()
+        .setLngLat(at)
         .setDOMContent(content)
         .addTo(map);
+    },
+    [map]
+  );
+
+  useEffect(() => {
+    if (!map) return;
+    const open = (event: maplibregl.MapLayerMouseEvent) => {
+      const id = event.features?.[0]?.properties.id;
+      const shape = placed.find((s) => s.id === id);
+      if (shape) showPopup(shape, event.lngLat);
     };
     // The outline is pressable too: an outlined parcel has no fill to press.
     map.on("click", "fill", open);
@@ -200,22 +297,58 @@ export function PlanMap({
       map.off("click", "fill", open);
       map.off("click", "edge", open);
     };
-  }, [map, shapes]);
+  }, [map, placed, showPopup]);
 
   // Framed once per set of shapes, so hiding them leaves the view alone.
   useEffect(() => {
-    if (!map || shapes.length === 0) return;
+    if (!map || placed.length === 0) return;
     const bounds = new maplibregl.LngLatBounds();
-    shapes.forEach((s) => s.ring.forEach((point) => bounds.extend(point)));
+    placed.forEach((s) => s.ring.forEach((point) => bounds.extend(point)));
     map.fitBounds(bounds, { padding: 40, maxZoom: 18, animate: false });
-  }, [map, shapes]);
+  }, [map, placed]);
+
+  // The search hands back the plan as stored; the drawn one is its shifted twin.
+  const goToPlan = useCallback(
+    (found: MapShape) => {
+      const shape = placed.find((s) => s.id === found.id);
+      if (!map || !shape) return;
+      const bounds = new maplibregl.LngLatBounds();
+      shape.ring.forEach((point) => bounds.extend(point));
+      map.fitBounds(bounds, { padding: 90, maxZoom: PLAN_MAX_ZOOM });
+      showPopup(shape, middleOf(shape));
+    },
+    [map, placed, showPopup]
+  );
+
+  const goToPlace = useCallback(
+    (place: Place) => {
+      // A place is where it really is: it is not shifted.
+      map?.flyTo({
+        center: [place.lon, place.lat],
+        zoom: Math.max(map.getZoom(), PLACE_ZOOM),
+      });
+    },
+    [map]
+  );
 
   return (
     <div
-      ref={box}
+      ref={wrap}
       role="region"
       aria-label={label}
-      className={`w-full overflow-hidden rounded-md border border-border ${className}`}
-    />
+      className={`relative w-full overflow-hidden rounded-md border border-border ${className}`}
+    >
+      {/* MapLibre's own style makes its container position: relative, so it is sized, not placed. */}
+      <div ref={box} className="h-full w-full" />
+      {map && viewer && (
+        <MapSearch
+          shapes={shapes}
+          onHighlight={setGlow}
+          onPickPlan={goToPlan}
+          onPickPlace={goToPlace}
+        />
+      )}
+      {map && <BasemapPicker value={basemap} onChange={setBasemap} />}
+    </div>
   );
 }

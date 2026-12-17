@@ -8,6 +8,29 @@ Deposit card opens the existing Surfboard screens.
 
 Which pages each role opens: [`access.md`](access.md).
 
+## Words on the screen
+
+The product name Surfboard is **not written** anywhere an officer, a surveyor or a
+visitor reads: pages, headings, messages, notifications and the front page say "the
+surveyors' portal", "your application" or nothing at all. It stays in code, in the
+API addresses (`/api/v1/ossg/surfboard-clearance`), in error codes, in settings names
+and in these documents. The pages an officer opens are called
+`/ossg/clearance-applications`; the old address `/ossg/surfboard-clearance` forwards
+to it (`next.config.mjs`), because notifications saved earlier still link there. When
+you add text, keep it out of the words people read.
+
+## The front page
+
+`/` is a single public page (`web/screens/LandingScreen.tsx`): what the Office does,
+the four services, how a signed plan is checked, and **Officer sign in**. It needs no
+sign-in, asks for nothing and shows no data, so it is built once and served as it is.
+It names who works each service from the platform's own role names, and links to
+Surfboard (for surveyors to apply for Clearance) and to the Certificate of Deposit
+screens only when their addresses are set (`SURFBOARD_API_URL`,
+`NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`); change either and redeploy. The wording is
+only what the platform does today: change it there when a service changes. Like the
+rest of the site it is kept out of search engines (`next.config.mjs`).
+
 ## Officers and roles
 
 Officer accounts are separate from every other account in other products. A Super

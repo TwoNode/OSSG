@@ -61,7 +61,12 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
 
   const officer = async (
     name: string,
-    roles: ("CLEARANCE_CHARTING" | "CLEARANCE_OFFICER")[],
+    roles: (
+      | "CLEARANCE_CHARTING"
+      | "CLEARANCE_OFFICER"
+      | "SURVEYOR_GENERAL"
+      | "ZONAL_OFFICER"
+    )[],
     extra: { directRoute?: boolean; isSuperAdmin?: boolean } = {}
   ): Promise<Actor> => {
     const row = await prisma.ossgOfficer.create({
@@ -329,6 +334,32 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
         rrr: "RRR-3",
       })
     ).rejects.toThrow(/changed/);
+  });
+
+  it("shows the Clearance map to the Surveyor General without links, and to no other service's officer", async () => {
+    const a = await makePlan("AP/MAP", 540000);
+    await submit([a]);
+    const general = await officer("femi", ["SURVEYOR_GENERAL"]);
+    const zonal = await officer("gina", ["ZONAL_OFFICER"]);
+
+    const asOfficer = await review.applicationMap(clearing);
+    const asGeneral = await review.applicationMap(general);
+    expect(asGeneral.length).toBeGreaterThan(0);
+    // The same parcels as the officers see, in the same places ...
+    expect(asGeneral.map((s) => [s.id, s.ring])).toEqual(
+      asOfficer.map((s) => [s.id, s.ring])
+    );
+    // ... the officers can open the application from them; the Surveyor General cannot.
+    expect(asOfficer.every((s) => s.popup.href && s.popup.action)).toBe(true);
+    for (const shape of asGeneral) {
+      expect(shape.popup.href).toBeUndefined();
+      expect(shape.popup.action).toBeUndefined();
+      expect(shape.popup.title).toBeTruthy();
+    }
+
+    await expect(review.applicationMap(zonal)).rejects.toThrow();
+    // The queue and an application stay closed to the Surveyor General.
+    await expect(review.reviewQueue(general, "waiting", 1)).rejects.toThrow();
   });
 
   it("is invisible to the direct route", async () => {
