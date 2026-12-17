@@ -22,7 +22,7 @@ export default function ClearancesScreen() {
     <div>
       <PageHeading
         title="Direct Clearance"
-        description="A Clearance you prepare and approve yourself, without a Surfboard application."
+        description="A Clearance you prepare and approve yourself, without a surveyor's application."
         action={
           <Button asChild>
             <Link href="/ossg/clearance/new">New Clearance</Link>

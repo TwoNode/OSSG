@@ -85,7 +85,7 @@ export default function ReviewScreen() {
         title="Clearance application"
         action={
           <Button asChild variant="outline">
-            <Link href="/ossg/surfboard-clearance">All applications</Link>
+            <Link href="/ossg/clearance-applications">All applications</Link>
           </Button>
         }
       />

@@ -8,6 +8,61 @@ Deposit card opens the existing Surfboard screens.
 
 Which pages each role opens: [`access.md`](access.md).
 
+## Words on the screen
+
+The product name Surfboard is **not written** anywhere an officer, a surveyor or a
+visitor reads: pages, headings, messages, notifications and the front page say "the
+surveyors' portal", "your application" or nothing at all. It stays in code, in the
+API addresses (`/api/v1/ossg/surfboard-clearance`), in error codes, in settings names
+and in these documents. The pages an officer opens are called
+`/ossg/clearance-applications`; the old address `/ossg/surfboard-clearance` forwards
+to it (`next.config.mjs`), because notifications saved earlier still link there. When
+you add text, keep it out of the words people read.
+
+## Addresses
+
+One deployment answers several addresses; `proxy.ts` (the rules are in
+`domain/frontDoor.ts`) decides what each one does. It does nothing unless
+`OSSG_ROOT_DOMAIN` is set, so staging, previews and local runs are plain sites.
+
+| Address                                                    | What it is                                                                                                                                                                                                              |
+| :--------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lagos.surveyorgeneral.org`                                | Lagos's own address: the platform, and the one used for everything about Lagos (`BASE_URL`, the QR codes, the emails). Opening a page here stores the state.                                                            |
+| `www.surveyorgeneral.org`                                  | The front door: only the landing page. A visitor whose state was stored goes on to that state's landing page. Any other path goes to the state with the path and query kept (Lagos, while it is the only one taken on). |
+| `surveyorgeneral.org`                                      | Forwards to `www` (Vercel's domain redirect, 307). Vercel applies it once production is deployed.                                                                                                                       |
+| `staging.surveyorgeneral.org`, `*.vercel.app`, `localhost` | Left exactly as they are: the front door never touches another address.                                                                                                                                                 |
+
+**The stored state** is a cookie, `ossg_state`, that holds a state's address label
+and nothing about the person. It is set for `.surveyorgeneral.org` for a year when a
+page is opened at a state's address, so the front door can read it. It is checked on
+every read, against the states of Nigeria (`domain/states.ts`: the 36 states and the
+Federal Capital Territory) and against the states taken on; a value that is neither is
+ignored.
+
+**The states taken on** are the variable `OSSG_ONBOARDED_STATES`, a comma separated
+list (`lagos`); Lagos if it is not set. Each entry is checked against the states of
+Nigeria, and an entry that is not one is left out with a warning in the log, so a typo
+cannot open an address. It is a variable rather than a database table because taking
+on a state also needs its own address, deployment and database, all done at deploy
+time, and nothing on the Settings screen would change them. With a second state the
+landing page will need a way to choose one; it is not built, because only Lagos is on.
+
+## The front page
+
+`/` is a single public page (`web/screens/LandingScreen.tsx`): the Office's seal in
+the middle and the four services around it as four cards, and nothing else. A card
+goes straight to its sign-in. Clearance, Regularization and Revocation go to the
+officers' sign-in (`/ossg/login`), which is the same page for all three. Certificate
+of Deposit has not moved to this platform, so its card opens the sign-in of the MDA
+screens, at `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`; if that is not set the card is
+shown but is not a link. There is no link to the surveyors' portal on this page.
+The seal turns slowly in rings with a light behind it and the cards rise in; all of
+that stops for a visitor whose device asks for less motion. The page needs no
+sign-in, asks for nothing and shows no data, so it is built once and served as it
+is. The wording is only what the platform does today: change it there when a service
+changes. Like the rest of the site it is kept out of search engines
+(`next.config.mjs`).
+
 ## Officers and roles
 
 Officer accounts are separate from every other account in other products. A Super
@@ -35,7 +90,9 @@ LCDA, ward) are loaded from the boundary layer; loading again adds only what is
 new. In one role, an area belongs to one officer at a time. Assigning an LGA to
 one officer and a ward inside it to another is allowed.
 
-Abbreviations are typed in on the Areas screen and are used in plan numbers. No
+Abbreviations are typed in on the Areas screen and are used in plan numbers. The
+state and every LGA must have one. An LCDA's is optional: where it has none, its
+plan numbers print the LGA's. A ward's own abbreviation is not used in numbers. No
 two LGAs or LCDAs in a state may share one, nor two wards under one parent.
 
 ## Settings
@@ -54,6 +111,7 @@ else saved first.
 | `verification.tolerances` | How close a drawing must be to the coordinates     | Surfboard's values                          |
 | `comments.reusable`       | Comments offered when returning a plan             | None                                        |
 | `signing.placement`       | Where the QR code and signature go                 | Measured from the sample plan               |
+| `signing.requirePassword` | Ask the Surveyor General for the password to sign  | Off                                         |
 | `verification.baseUrl`    | Address printed in QR codes                        | `https://lagos.surveyorgeneral.org/verify/` |
 | `text.paymentNotice`      | Warnings shown before payment                      | Draft wording                               |
 
@@ -63,6 +121,10 @@ starting value and nobody has confirmed it, because that address goes into the Q
 code of every signed plan and cannot be changed on a plan already signed. Saving
 it, or pressing Confirm on the unchanged value, clears the warning. The warning
 does not stop applications.
+
+**The signature box** (`signing.placement`) also decides where the writing under the
+signature goes: the name, designation, state and date, written below the box. Leave
+room for four lines under it (ossg/docs/regularization.md, Signing).
 
 **Fees.** The area is rounded up to a whole square metre. Rows must follow on
 without gaps or overlaps. Past the last row, each further block adds the step
@@ -96,9 +158,10 @@ Pillars count up in two series and are written `PBSN0001` to `PBSN9999`, then
 
 A plan number is written in the format from the settings. Clearance plot and
 apartment plans share one counter; Regularization has its own. A ward uses its
-LCDA's abbreviation, or its LGA's when it has no LCDA. A number already held by a
-Surfboard plan is passed over. A plan keeps its number through returns. Nothing
-is issued while an abbreviation or an officer's value is missing.
+LCDA's abbreviation, or its LGA's when the LCDA has none or there is no LCDA. A
+number already held by a Surfboard plan is passed over. A plan keeps its number
+through returns. Nothing is issued while the state's or the LGA's abbreviation, or
+an officer's value, is missing.
 
 A starting number cannot be moved back into numbers already issued.
 
@@ -212,6 +275,7 @@ need Super Admin; `cases` needs a Regularization role.
 | `clearances/[clearanceId]/files`          | POST               |
 | `clearances/[clearanceId]/files/[fileId]` | GET                |
 | `clearances/[clearanceId]/approve`        | POST               |
+| `cases/[caseId]/name`                     | PUT                |
 | `revocations`                             | POST               |
 | `revocations/preview`                     | POST               |
 | `revocations/[caseId]/table`              | PUT                |

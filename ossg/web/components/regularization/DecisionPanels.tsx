@@ -194,7 +194,10 @@ export function SignPanel({ plan, onDone }: Props) {
     try {
       await ossgFetch(`/cases/${plan.id}/sign`, {
         method: "POST",
-        body: { version: plan.version, password },
+        body: {
+          version: plan.version,
+          password: plan.signNeedsPassword ? password : undefined,
+        },
       });
       await onDone({ done: "Signed." });
     } catch (e) {
@@ -212,18 +215,23 @@ export function SignPanel({ plan, onDone }: Props) {
     >
       {plan.hasSignature ? (
         <form onSubmit={sign} className="space-y-3">
-          <label className="block text-sm">
-            Your password
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              className={`${fieldClass} mt-1 w-full`}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <Button type="submit" disabled={signing || !password}>
+          {plan.signNeedsPassword && (
+            <label className="block text-sm">
+              Your password
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                className={`${fieldClass} mt-1 w-full`}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+          )}
+          <Button
+            type="submit"
+            disabled={signing || (plan.signNeedsPassword && !password)}
+          >
             {signing ? "Signing…" : "Sign"}
           </Button>
         </form>

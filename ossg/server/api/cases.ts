@@ -9,7 +9,7 @@ import { pageOf, serviceOf } from "./schemas";
 const newSchema = z
   .object({
     ...coordinateFields,
-    nameOnPlan: z.string().trim().min(1).max(200),
+    nameOnPlan: z.string().trim().max(200).optional(),
     location: z.string().trim().max(300).optional(),
     values: z.record(z.string().max(40), z.string().max(40)).optional(),
   })

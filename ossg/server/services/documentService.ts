@@ -17,6 +17,7 @@ import {
   nameOf,
 } from "@/ossg/server/services/caseRules";
 import { runVerification } from "@/ossg/server/services/caseVerification";
+import { readNameOnPlan } from "@/ossg/server/services/planName";
 import { readPlanNumber } from "@/ossg/server/services/revocationService";
 import { openUpload, takeUpload } from "@/ossg/server/services/uploads";
 
@@ -95,6 +96,8 @@ export async function finishUpload(
     await runVerification(plan, { id: documentId }, bytes);
     if (plan.service === "REVOCATION") {
       await readPlanNumber(actor, caseId, bytes);
+    } else {
+      await readNameOnPlan(actor, caseId, bytes);
     }
   }
   return { id: documentId };

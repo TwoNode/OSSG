@@ -1,5 +1,6 @@
 "use client";
 
+import { NAME_NOT_READ } from "@/ossg/domain/planName";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { Button, Card } from "@/ossg/host/web/ui";
@@ -132,7 +133,7 @@ function List({ service }: { service: CaseService }) {
                       {row.planNumber ?? "No plan number"}
                     </span>
                     <span className="block text-sm text-muted-foreground">
-                      {row.nameOnPlan} · {row.areaName} ·{" "}
+                      {row.nameOnPlan || NAME_NOT_READ} · {row.areaName} ·{" "}
                       {new Date(row.updatedAt).toLocaleDateString()}
                     </span>
                   </span>

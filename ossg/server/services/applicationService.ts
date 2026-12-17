@@ -269,7 +269,7 @@ export async function submitApplication(
   if (!contact) throw new NotFoundError("Account");
   if (!contact.surconNumber) {
     throw new ConflictError(
-      "Add your SURCON number to your Surfboard profile before applying."
+      "Add your SURCON number to your profile before applying."
     );
   }
   const surcon = contact.surconNumber;
@@ -378,7 +378,7 @@ export async function submitApplication(
           {
             title: "New Clearance application",
             body: `${contact.name} (${surcon}) applied for ${evaluated.plans.length} ${evaluated.plans.length === 1 ? "plan" : "plans"}.`,
-            link: `/ossg/surfboard-clearance/${created.id}`,
+            link: `/ossg/clearance-applications/${created.id}`,
           },
         ]
       );
@@ -616,7 +616,7 @@ export async function answerQuery(
         {
           title: "Query answered",
           body: `${found.surveyorName ?? "The surveyor"} answered your query on ${found.surconNumber}.`,
-          link: `/ossg/surfboard-clearance/${id}`,
+          link: `/ossg/clearance-applications/${id}`,
         },
       ]
     );

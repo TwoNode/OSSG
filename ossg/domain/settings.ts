@@ -212,6 +212,12 @@ export const OSSG_SETTINGS = {
       signature: { x1: 72, x2: 95, y1: 85, y2: 91 },
     },
   }),
+  "signing.requirePassword": define({
+    label: "Ask the Surveyor General for their password when signing",
+    schema: z.boolean(),
+    // Off until the Office turns it on, as extra security.
+    initial: false,
+  }),
   "verification.baseUrl": define({
     label: "Public verification address",
     schema: z

@@ -17,7 +17,10 @@ import {
 } from "lucide-react";
 import { mayOpen } from "@/ossg/domain/cases";
 import { mayClearDirectly } from "@/ossg/domain/clearance";
-import { approvalRolesOf } from "@/ossg/domain/surfboardClearance";
+import {
+  mayReviewApplications,
+  maySeeClearanceMap,
+} from "@/ossg/domain/surfboardClearance";
 import { OSSG_CONFIG } from "@/ossg/domain/config";
 import type { OssgRoleName } from "@/ossg/domain/roles";
 
@@ -30,17 +33,22 @@ export function navPages(me: {
     ...(mayClearDirectly(me)
       ? [{ icon: Ruler, label: "Direct Clearance", url: "/ossg/clearance" }]
       : []),
-    ...(me.isSuperAdmin || approvalRolesOf(me.roles).length > 0
+    ...(mayReviewApplications(me)
       ? [
           {
             icon: FileCheck2,
-            label: "Clearance from Surfboard",
-            url: "/ossg/surfboard-clearance",
+            label: "Clearance applications",
+            url: "/ossg/clearance-applications",
           },
+        ]
+      : []),
+    // The Surveyor General sees the map without the queue.
+    ...(maySeeClearanceMap(me)
+      ? [
           {
             icon: MapIcon,
             label: "Clearance map",
-            url: "/ossg/surfboard-clearance/map",
+            url: "/ossg/clearance-applications/map",
           },
         ]
       : []),

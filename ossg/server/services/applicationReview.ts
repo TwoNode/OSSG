@@ -23,6 +23,8 @@ import {
 import {
   approvalRefusal,
   approvalRolesOf,
+  mayReviewApplications,
+  maySeeClearanceMap,
   type ApplicationStatus,
   type ApprovalRole,
 } from "@/ossg/domain/surfboardClearance";
@@ -60,8 +62,7 @@ const STATUS_OF_VIEW: Record<ReviewView, ApplicationStatus[]> = {
 
 /** Reading and acting needs a Clearance role (or the Super Admin). */
 function mustReview(actor: OssgActor) {
-  if (actor.isSuperAdmin) return;
-  if (approvalRolesOf(actor.roles).length === 0) throw new ForbiddenError();
+  if (!mayReviewApplications(actor)) throw new ForbiddenError();
 }
 
 const surveyorPath = (id: string) => `/surfboard/dashboard/clearance/${id}`;
@@ -256,7 +257,7 @@ export async function approveApplication(
         {
           title: "Ready for the Clearance Officer",
           body: `${found.surconNumber}: charting approved by ${name}.`,
-          link: `/ossg/surfboard-clearance/${id}`,
+          link: `/ossg/clearance-applications/${id}`,
         },
       ]);
       return { number: null, finished: false, found, given: [] };
@@ -381,7 +382,7 @@ export async function approveApplication(
       lines: [
         `Your Clearance application was approved. Its Clearance Number is ${result.number}.`,
         ...result.given,
-        "The official plan numbers are now on your plans in Surfboard.",
+        "The official plan numbers are now on your plans.",
       ],
       path: surveyorPath(id),
     });
@@ -447,7 +448,7 @@ export async function raiseQuery(
         {
           title: "Application queried",
           body: `${current.surconNumber}: ${OSSG_ROLE_LABELS[role]} ${name} raised a query.`,
-          link: `/ossg/surfboard-clearance/${id}`,
+          link: `/ossg/clearance-applications/${id}`,
         },
       ]
     );
@@ -460,7 +461,7 @@ export async function raiseQuery(
     lines: [
       "An officer has a question about your Clearance application:",
       text,
-      "Answer it on Surfboard. Your plans stay locked until you do.",
+      "Answer it from your application. Your plans stay locked until you do.",
     ],
     path: surveyorPath(id),
   });
@@ -536,17 +537,20 @@ export type ApplicationShape = {
   color: string;
   outline?: boolean;
   label: string;
-  popup: { title: string; detail: string; href: string; action: string };
+  /** The link is left out for an officer who may see the map but not open applications. */
+  popup: { title: string; detail: string; href?: string; action?: string };
 };
 
 /**
  * Every application with the officers or approved, on one map. A Layout Plan
- * several applications share is drawn once, as an outline.
+ * several applications share is drawn once, as an outline. The Surveyor General
+ * sees it too, without the links into the applications.
  */
 export async function applicationMap(
   actor: OssgActor
 ): Promise<ApplicationShape[]> {
-  mustReview(actor);
+  if (!maySeeClearanceMap(actor)) throw new ForbiddenError();
+  const canOpen = mayReviewApplications(actor);
   const found = await prisma.ossgClearance.findMany({
     where: {
       source: "SURFBOARD",
@@ -569,7 +573,7 @@ export async function applicationMap(
         application.status === "APPROVED" &&
         !application.approvals.some((a) => a.role === "CLEARANCE_CHARTING"),
     });
-    const href = `/ossg/surfboard-clearance/${application.id}`;
+    const href = `/ossg/clearance-applications/${application.id}`;
     for (const plan of application.plans) {
       shapes.push({
         id: plan.id,
@@ -584,8 +588,7 @@ export async function applicationMap(
         popup: {
           title: plan.planNumber ?? application.surconNumber,
           detail: `${stage.label} · ${application.surveyorName ?? application.surconNumber}`,
-          href,
-          action: "Open the application",
+          ...(canOpen && { href, action: "Open the application" }),
         },
       });
     }
@@ -608,8 +611,7 @@ export async function applicationMap(
         popup: {
           title: `Layout ${layout.planNumber}`,
           detail: "The Layout Plan these applications sit in",
-          href,
-          action: "Open an application",
+          ...(canOpen && { href, action: "Open an application" }),
         },
       });
     }
