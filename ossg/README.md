@@ -74,6 +74,10 @@ New tables are named `Ossg*` and live in `prisma/schema/ossg.prisma`.
 | `host/mail.ts`       | `@/lib/mail/sendMail`                                 | `sendMail` (Zoho SMTP or ZeptoMail)                     |
 |                      | `@/lib/siteUrl`                                       | Public address for links in emails                      |
 | `host/web/ui.ts`     | `@/components/ui/button`                              | Button                                                  |
+|                      | `@/components/ui/input`                               | Text field (setup page)                                 |
+|                      | `@/components/ui/label`                               | Field label (setup page)                                |
+|                      | `@/components/ui/password-input`                      | Password field with show and hide (setup page)          |
+|                      | `@/components/ui/alert`                               | Error message (setup page)                              |
 |                      | `@/components/ui/card`                                | Card                                                    |
 |                      | `@/components/ui/dialog`                              | Dialog                                                  |
 |                      | `@/components/ui/dropdown-menu`                       | Account, setup and notification menus                   |
@@ -131,7 +135,9 @@ A search for imports will not find these.
   developer's machine.
 - **Public address.** `/verify/{id}` is printed in the QR code of signed plans and
   must keep working. It loads map tiles from OpenStreetMap.
-- **Environment variables:** see `.env.example`.
+- **Environment variables:** see `.env.example`. `SETUP_TOKEN` opens the first-run
+  setup page (`/ossg/setup`, `server/services/setupService.ts`); without it, or once a
+  Super Admin exists, the page is closed.
 - **Database extension.** The boundary table has a PostGIS geometry column.
 - **Database locks.** Numbering and area loading use PostgreSQL advisory locks
   (`pg_advisory_xact_lock`).
@@ -146,7 +152,8 @@ A search for imports will not find these.
 ## Running it
 
 ```bash
-# first Super Admin (prints a set-password link)
+# first Super Admin: the setup page (/ossg/setup, needs SETUP_TOKEN), or, for recovery,
+# this command, which prints a set-password link
 DATABASE_URL=... npx tsx ossg/scripts/create-super-admin.ts you@example.com First Last
 
 # tests; the database tests need a throwaway PostGIS database on this machine

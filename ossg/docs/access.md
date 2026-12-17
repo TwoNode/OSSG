@@ -9,6 +9,8 @@ As of 2026-12-15 (phase 5). A page marked **not built** does not exist yet. The 
 Anyone
 ├── /ossg/login                      Sign in
 ├── /ossg/reset-password             Set or reset a password
+├── /ossg/setup                      First-run setup: create the first Super Admin (needs the
+│                                    setup token; closed once a Super Admin exists)
 └── /verify/[publicId]               Check a signed plan: the page its QR code opens
 ```
 
