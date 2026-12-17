@@ -19,6 +19,34 @@ and in these documents. The pages an officer opens are called
 to it (`next.config.mjs`), because notifications saved earlier still link there. When
 you add text, keep it out of the words people read.
 
+## Addresses
+
+One deployment answers several addresses; `proxy.ts` (the rules are in
+`domain/frontDoor.ts`) decides what each one does. It does nothing unless
+`OSSG_ROOT_DOMAIN` is set, so staging, previews and local runs are plain sites.
+
+| Address                                                    | What it is                                                                                                                                                                                                              |
+| :--------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lagos.surveyorgeneral.org`                                | Lagos's own address: the platform, and the one used for everything about Lagos (`BASE_URL`, the QR codes, the emails). Opening a page here stores the state.                                                            |
+| `www.surveyorgeneral.org`                                  | The front door: only the landing page. A visitor whose state was stored goes on to that state's landing page. Any other path goes to the state with the path and query kept (Lagos, while it is the only one taken on). |
+| `surveyorgeneral.org`                                      | Forwards to `www` (Vercel's domain redirect, 307). Vercel applies it once production is deployed.                                                                                                                       |
+| `staging.surveyorgeneral.org`, `*.vercel.app`, `localhost` | Left exactly as they are: the front door never touches another address.                                                                                                                                                 |
+
+**The stored state** is a cookie, `ossg_state`, that holds a state's address label
+and nothing about the person. It is set for `.surveyorgeneral.org` for a year when a
+page is opened at a state's address, so the front door can read it. It is checked on
+every read, against the states of Nigeria (`domain/states.ts`: the 36 states and the
+Federal Capital Territory) and against the states taken on; a value that is neither is
+ignored.
+
+**The states taken on** are the variable `OSSG_ONBOARDED_STATES`, a comma separated
+list (`lagos`); Lagos if it is not set. Each entry is checked against the states of
+Nigeria, and an entry that is not one is left out with a warning in the log, so a typo
+cannot open an address. It is a variable rather than a database table because taking
+on a state also needs its own address, deployment and database, all done at deploy
+time, and nothing on the Settings screen would change them. With a second state the
+landing page will need a way to choose one; it is not built, because only Lagos is on.
+
 ## The front page
 
 `/` is a single public page (`web/screens/LandingScreen.tsx`): what the Office does,
