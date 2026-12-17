@@ -37,10 +37,19 @@ Every name is in [`.env.example`](../.env.example).
 | `SURFBOARD_PROTECTION_BYPASS`                                                 | Staging only. Leave empty for a live Surfboard (see the note after this table).                  |
 | `OSSG_PARTNER_SECRET`                                                         | Signs Surfboard's calls to OSSG. Same value on both sides, different from the one above.         |
 | `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`                                      | `<Surfboard address>/surfboard-mda/dashboard`. Read at build time.                               |
+| `OSSG_ROOT_DOMAIN`                                                            | Production only: `surveyorgeneral.org`. Turns the front door on. Unset on staging.               |
+| `OSSG_ONBOARDED_STATES`                                                       | Production only: states taken on, comma separated (`lagos`). Lagos if unset.                     |
 | `OPENAI_API_KEY`                                                              | Optional. Without it Revocation officers type the values themselves.                             |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`   | Optional bot check on sign-in.                                                                   |
 
 Do not set `OSSG_S3_ENDPOINT` (developer machines only).
+
+**Addresses.** Lagos production is `https://lagos.surveyorgeneral.org` (Vercel project
+`ossg-production`, branch `prod`); staging is `https://staging.surveyorgeneral.org`
+(project `ossg-staging`, branch `main`). On the production project `www.surveyorgeneral.org`
+shows only the landing page and `surveyorgeneral.org` forwards to it; `BASE_URL`, the
+uploads' CORS rule and the QR code address use the Lagos address (ossg/docs/platform.md,
+Addresses).
 
 **A staging Surfboard behind Vercel's sign-in wall.** Vercel answers any request without
 a Vercel login with a redirect to its sign-in page, so OSSG's calls never reach
