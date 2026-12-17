@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { OSSG_CONFIG } from "@/ossg/domain/config";
 import type { Me } from "@/ossg/domain/officers";
+import { loginUrlFor } from "@/ossg/domain/returnPath";
 import { OSSG_ROLE_LABELS } from "@/ossg/domain/roles";
 import { Platform } from "@/ossg/host/platform";
 import { useNativeAuthRefresh } from "@/ossg/host/web/auth";
@@ -43,7 +44,8 @@ export function OssgShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     ossgFetch<Me>("/me")
       .then(setMe)
-      .catch(() => router.replace(OSSG_CONFIG.loginPath));
+      // Signing in brings the officer back to the page they were opening.
+      .catch(() => router.replace(loginUrlFor(window.location)));
   }, [router]);
 
   if (!sidebar || !me) {
