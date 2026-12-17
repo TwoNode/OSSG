@@ -88,6 +88,14 @@ charting).
   demote themselves. The first is made on `/ossg/setup`, with the `SETUP_TOKEN`
   setting; that page works only while there is none.
 - A session lasts one day.
+- Opening a page without being signed in sends the officer to the sign-in page, and
+  signing in brings them back to that page, with its query (`loginUrlFor`, which puts
+  it in the address as `post_login_redirect_url`). The start page, the sign-in pages
+  and anything outside the platform are not places to come back to: they go to the
+  start page for the officer's role. The sign-in page follows only a plain path on
+  this site (`lib/auth/safeReturnTo.ts`): an address on another site, a `//` or a
+  `/\` start, or a control character is ignored. A session that ends while a page is
+  open does not move the officer; the next screen that needs the server shows its error.
 
 ## Areas
 
