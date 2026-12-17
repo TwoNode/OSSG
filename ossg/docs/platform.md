@@ -63,6 +63,12 @@ is. The wording is only what the platform does today: change it there when a ser
 changes. Like the rest of the site it is kept out of search engines
 (`next.config.mjs`).
 
+The tab icon is the middle of the seal (the compass and the instrument, without the
+ring of writing, which cannot be read that small) on a white rounded square. It is
+three files in `app/`: `favicon.ico` (16, 32 and 48 pixels), `icon.png` (512) and
+`apple-icon.png` (180, for a phone's home screen). Next adds the tags for them by
+itself. To change the icon, replace those three files.
+
 ## Officers and roles
 
 Officer accounts are separate from every other account in other products. A Super
