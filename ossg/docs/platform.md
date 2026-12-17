@@ -238,6 +238,7 @@ need Super Admin; `cases` needs a Regularization role.
 | `clearances/[clearanceId]/files`          | POST               |
 | `clearances/[clearanceId]/files/[fileId]` | GET                |
 | `clearances/[clearanceId]/approve`        | POST               |
+| `cases/[caseId]/name`                     | PUT                |
 | `revocations`                             | POST               |
 | `revocations/preview`                     | POST               |
 | `revocations/[caseId]/table`              | PUT                |

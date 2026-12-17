@@ -5,12 +5,12 @@ Surveyor General signs it. No fee, and Surfboard plays no part.
 
 ## Stages
 
-| Stage                    | Who                              | May do                                                   |
-| :----------------------- | :------------------------------- | :------------------------------------------------------- |
-| With Zonal Officer       | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, submit |
-| With Examination Officer | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment    |
-| With Surveyor General    | Surveyor General                 | Sign, or return to either earlier stage                  |
-| Signed                   | nobody                           | The signed file is downloaded and checked by its QR code |
+| Stage                    | Who                              | May do                                                                                     |
+| :----------------------- | :------------------------------- | :----------------------------------------------------------------------------------------- |
+| With Zonal Officer       | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, type the name if it was not read, submit |
+| With Examination Officer | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment                                      |
+| With Surveyor General    | Surveyor General                 | Sign, or return to either earlier stage                                                    |
+| Signed                   | nobody                           | The signed file is downloaded and checked by its QR code                                   |
 
 A plan returned to the Zonal Officer passes examination again.
 
@@ -22,6 +22,16 @@ A plan returned to the Zonal Officer passes examination again.
 - **Numbers** are given when the plan is created, inside one transaction with it.
   Changing the shape later keeps matching pillar numbers, numbers new corners and
   frees unused ones. The plan number stays, even if the area changes.
+- **The name on the plan** is not asked for when the plan is made. It is read
+  from the PDF's title block when the officer adds the PDF: the words between
+  "BELONG TO" (or "PROPERTY OF") and "BEING", copied as written
+  (`domain/planName.ts`). Nothing is guessed: a PDF that does not read that way,
+  or whose text has no word breaks, gives no name. Then the Zonal Officer types it
+  on the plan's screen, and the plan **cannot be sent on without a name**. A name
+  already there is never replaced by a later PDF; the officer corrects it by
+  hand. Each reading or typing is in the plan's history. Until then lists show
+  "Name not read yet". The location is no longer asked for on a Regularization
+  plan (Revocation still asks for both).
 - **Coordinates** are projected metres in EPSG:26331 or EPSG:26332, typed, pasted
   from AutoCAD or loaded from a CSV.
 - **Files** are private. Each upload is a new version with its SHA-256.

@@ -49,6 +49,7 @@
 | `services/counters.ts`             | `lockRegister`, `nextCounter`, `saveCounter`, `assertStartsNotIssued`, `findHomeState`                              | Keeps numbers unique                             |
 | `services/registerViews.ts`        | `registerSummary`, `listPillars`, `listPlanNumbers`                                                                 | What the Register screen reads                   |
 | `services/caseService.ts`          | `previewCase`, `createCase`, `changeCoordinates`, `listCases`, `getCase`                                            | Plans of both services                           |
+| `services/planName.ts`             | `readNameOnPlan`, `changeNameOnPlan`                                                                                | A Regularization plan's name, read from its PDF  |
 | `services/revocationService.ts`    | `previewTable`, `createRevocation`, `changeTable`, `changePlanNumber`, `flagsFor`                                   | Revocation Officer 1’s plan                      |
 | `services/caseRules.ts`            | `holds`, `findCase`, `findForUpload`                                                                                | Who may act on a plan now                        |
 | `services/uploads.ts`              | `openUpload`, `takeUpload`                                                                                          | Taking and checking a file from the browser      |

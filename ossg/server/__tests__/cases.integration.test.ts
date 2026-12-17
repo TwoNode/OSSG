@@ -308,6 +308,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(after.can).toEqual({
       changeCoordinates: false,
       changePlanNumber: false,
+      changeName: false,
       upload: false,
       submit: false,
       approve: false,
@@ -574,6 +575,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(detail.can).toEqual({
       changeCoordinates: false,
       changePlanNumber: false,
+      changeName: false,
       upload: false,
       submit: false,
       approve: false,
@@ -624,5 +626,108 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     // In Nigeria, not swapped round.
     expect(plan.ring[0][0]).toBeGreaterThan(2);
     expect(plan.ring[0][1]).toBeLessThan(14);
+  });
+
+  describe("the name on the plan", () => {
+    const titleBlock = (name: string) => [
+      "PLAN SHEWING PROPERTY",
+      "SAID TO BELONG TO",
+      name,
+      "BEING",
+      "PLOT 1 OF SOMEWHERE",
+    ];
+    /** A plan made the way the screen now makes it: no name. */
+    const bare = async () => {
+      const saved = await cases.createCase(north, {
+        crs: "EPSG:26331",
+        coordinates: plot(540000, 720000),
+      });
+      await upload(north, saved.id, "CAD", Buffer.from("0\nSECTION"));
+      return saved;
+    };
+
+    it("is not asked for when the plan is made, and holds the plan back", async () => {
+      const saved = await bare();
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("");
+      expect(plan.can.changeName).toBe(true);
+      await expect(
+        submission.submitPlan(north, saved.id, plan.version)
+      ).rejects.toThrow(/name on the plan has not been read/);
+    });
+
+    it("is read from the PDF's title block, once", async () => {
+      const saved = await bare();
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing([
+          ...good(saved.planNumber!, labels(saved)),
+          ...titleBlock("EXAMPLE FAMILY LTD."),
+        ])
+      );
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("EXAMPLE FAMILY LTD.");
+      expect(plan.events.map((e) => e.action)).toContain("NAME_READ");
+
+      // A later drawing never replaces a name already there.
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing([
+          ...good(saved.planNumber!, labels(saved)),
+          ...titleBlock("SOMEONE ELSE"),
+        ])
+      );
+      expect((await cases.getCase(north, saved.id)).nameOnPlan).toBe(
+        "EXAMPLE FAMILY LTD."
+      );
+      const before = await cases.getCase(north, saved.id);
+      expect(
+        await submission.submitPlan(north, saved.id, before.version)
+      ).toMatchObject({ sent: true });
+    });
+
+    it("is typed by the officer when the PDF does not give it", async () => {
+      const { changeNameOnPlan } =
+        await import("@/ossg/server/services/planName");
+      const saved = await bare();
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing(good(saved.planNumber!, labels(saved)))
+      );
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("");
+
+      // Only the officer holding the plan, and only on the version they saw.
+      await expect(
+        changeNameOnPlan(south, saved.id, {
+          nameOnPlan: "X",
+          version: plan.version,
+        })
+      ).rejects.toThrow(/not with you/);
+      await expect(
+        changeNameOnPlan(north, saved.id, {
+          nameOnPlan: "X",
+          version: plan.version + 1,
+        })
+      ).rejects.toThrow(/Someone else changed/);
+
+      await changeNameOnPlan(north, saved.id, {
+        nameOnPlan: "  Typed Name  ",
+        version: plan.version,
+      });
+      const after = await cases.getCase(north, saved.id);
+      expect(after.nameOnPlan).toBe("Typed Name");
+      expect(after.version).toBe(plan.version + 1);
+      expect(after.events.map((e) => e.action)).toContain("NAME_CHANGED");
+      expect(
+        await submission.submitPlan(north, saved.id, after.version)
+      ).toMatchObject({ sent: true });
+    });
   });
 });
