@@ -125,7 +125,9 @@ DATABASE_URL=... BASE_URL=https://ossg.example.com \
      Confirm. It is printed in the QR code of every signed plan and cannot be
      changed on a plan once signed, so use an address that will last.
    - QR code and signature position: one fixed place on the page for every plan.
-     Try it on a real survey sheet, because the code covers whatever is there.
+     Try it on a real survey sheet, because the code covers whatever is there. The
+     name, designation, state and date are written under the signature box, so
+     leave room for four lines below it.
 
 The Settings screen lists what is still missing. It does not check the fees or the
 numbering starting points.

@@ -49,15 +49,19 @@ landing page will need a way to choose one; it is not built, because only Lagos 
 
 ## The front page
 
-`/` is a single public page (`web/screens/LandingScreen.tsx`): what the Office does,
-the four services, how a signed plan is checked, and **Officer sign in**. It needs no
-sign-in, asks for nothing and shows no data, so it is built once and served as it is.
-It names who works each service from the platform's own role names, and links to
-Surfboard (for surveyors to apply for Clearance) and to the Certificate of Deposit
-screens only when their addresses are set (`SURFBOARD_API_URL`,
-`NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`); change either and redeploy. The wording is
-only what the platform does today: change it there when a service changes. Like the
-rest of the site it is kept out of search engines (`next.config.mjs`).
+`/` is a single public page (`web/screens/LandingScreen.tsx`): the Office's seal in
+the middle and the four services around it as four cards, and nothing else. A card
+goes straight to its sign-in. Clearance, Regularization and Revocation go to the
+officers' sign-in (`/ossg/login`), which is the same page for all three. Certificate
+of Deposit has not moved to this platform, so its card opens the sign-in of the MDA
+screens, at `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`; if that is not set the card is
+shown but is not a link. There is no link to the surveyors' portal on this page.
+The seal turns slowly in rings with a light behind it and the cards rise in; all of
+that stops for a visitor whose device asks for less motion. The page needs no
+sign-in, asks for nothing and shows no data, so it is built once and served as it
+is. The wording is only what the platform does today: change it there when a service
+changes. Like the rest of the site it is kept out of search engines
+(`next.config.mjs`).
 
 ## Officers and roles
 
@@ -107,6 +111,7 @@ else saved first.
 | `verification.tolerances` | How close a drawing must be to the coordinates     | Surfboard's values                          |
 | `comments.reusable`       | Comments offered when returning a plan             | None                                        |
 | `signing.placement`       | Where the QR code and signature go                 | Measured from the sample plan               |
+| `signing.requirePassword` | Ask the Surveyor General for the password to sign  | Off                                         |
 | `verification.baseUrl`    | Address printed in QR codes                        | `https://lagos.surveyorgeneral.org/verify/` |
 | `text.paymentNotice`      | Warnings shown before payment                      | Draft wording                               |
 
@@ -116,6 +121,10 @@ starting value and nobody has confirmed it, because that address goes into the Q
 code of every signed plan and cannot be changed on a plan already signed. Saving
 it, or pressing Confirm on the unchanged value, clears the warning. The warning
 does not stop applications.
+
+**The signature box** (`signing.placement`) also decides where the writing under the
+signature goes: the name, designation, state and date, written below the box. Leave
+room for four lines under it (ossg/docs/regularization.md, Signing).
 
 **Fees.** The area is rounded up to a whole square metre. Rows must follow on
 without gaps or overlaps. Past the last row, each further block adds the step

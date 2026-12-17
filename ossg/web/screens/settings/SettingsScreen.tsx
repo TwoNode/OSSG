@@ -200,7 +200,10 @@ export default function SettingsScreen() {
             {(value, set) => <CommentsEditor value={value} onChange={set} />}
           </SettingPanel>
 
-          <SettingPanel {...panel("signing.placement")}>
+          <SettingPanel
+            {...panel("signing.placement")}
+            description="The name, designation, state and date are written under the signature box. Leave room for four lines below it."
+          >
             {(value, set) => (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-2">
@@ -246,6 +249,22 @@ export default function SettingsScreen() {
                   ))}
                 </div>
               </div>
+            )}
+          </SettingPanel>
+
+          <SettingPanel
+            {...panel("signing.requirePassword")}
+            description="Off: the Surveyor General signs without typing a password. On: they type their password each time, as extra security."
+          >
+            {(value, set) => (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={value}
+                  onChange={(e) => set(e.target.checked)}
+                />
+                Ask for the password when signing
+              </label>
             )}
           </SettingPanel>
 

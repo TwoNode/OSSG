@@ -420,6 +420,8 @@ export async function getCase(
         }
       : null,
     hasSignature: !signing || !!(await signatureInUse(actor.id)),
+    signNeedsPassword:
+      signing && (await getSetting("signing.requirePassword")).value,
     savedComments: returnTo.length
       ? (await getSetting("comments.reusable")).value
       : [],
