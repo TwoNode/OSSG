@@ -80,7 +80,7 @@ export function planNumberText(
           return parts.state ?? "";
         case "AREA":
           if (!parts.area) {
-            problems.push("The LGA or LCDA has no abbreviation.");
+            problems.push("The LGA has no abbreviation.");
           }
           return parts.area ?? "";
         case "SEQUENCE":

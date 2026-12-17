@@ -76,7 +76,7 @@ export default function AreasScreen() {
     <div>
       <PageHeading
         title="Areas and abbreviations"
-        description="Areas come from the state's boundary layer. Plan numbers print the LCDA abbreviation, or the LGA's where there is no LCDA."
+        description="Areas come from the state's boundary layer. Plan numbers print the LCDA's abbreviation when it has one, and the LGA's when it has not. The state and every LGA need one; an LCDA or ward does not."
         action={
           <div className="flex gap-2">
             <select

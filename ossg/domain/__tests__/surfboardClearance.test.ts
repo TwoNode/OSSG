@@ -242,7 +242,7 @@ describe("submissionBlockers", () => {
       submissionBlockers([
         "The Clearance revenue code is still the placeholder.",
         "No officer has the Surveyor General role.",
-        "3 state, LGA or LCDA abbreviations are missing.",
+        "3 state or LGA abbreviations are missing.",
         "The administrative areas have not been loaded.",
       ])
     ).toHaveLength(3);

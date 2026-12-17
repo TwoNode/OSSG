@@ -102,7 +102,8 @@ DATABASE_URL=... BASE_URL=https://ossg.example.com \
 
 ## 5. Set up the Office (Super Admin, in this order)
 
-1. **Areas**: load the state, then give the state, LGAs and LCDAs their abbreviations.
+1. **Areas**: load the state, then give the state and every LGA an abbreviation. An
+   LCDA may have its own; without one its plan numbers print the LGA's.
 2. **Officers**: add each officer and role, then assign areas. Switch on the direct
    Clearance route only for those who should have it.
 3. **Signatures**: upload the Surveyor General's signature.

@@ -330,4 +330,25 @@ describe.skipIf(!url)("OSSG register and numbering", () => {
     expect(found.rows).toMatchObject([{ label: "PBRG0001", plans: 1 }]);
     expect((await views.listPlanNumbers({ q: "bare", page: 1 })).total).toBe(1);
   });
+
+  it("prints the LGA's abbreviation where the LCDA has none", async () => {
+    await prisma.ossgAdminArea.updateMany({
+      where: { level: "LCDA" },
+      data: { abbreviation: null },
+    });
+    // A ward in an LCDA that has no abbreviation falls back to the LGA.
+    expect((await plan("nolcda"))?.number).toBe("LA/D/SN/IKJ/16/1/NOLCDA");
+
+    // Only the LGA's is compulsory.
+    await prisma.ossgAdminArea.updateMany({
+      where: { level: "LGA" },
+      data: { abbreviation: null },
+    });
+    await expect(plan("nolga")).rejects.toThrow("The LGA has no abbreviation.");
+    await prisma.ossgAdminArea.updateMany({
+      where: { level: "LGA" },
+      data: { abbreviation: "IKJ" },
+    });
+    expect((await plan("nolga"))?.number).toBe("LA/D/SN/IKJ/17/1/NOLGA");
+  });
 });

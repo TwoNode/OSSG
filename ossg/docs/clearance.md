@@ -58,8 +58,9 @@ Clearance, or the Super Admin; the old and new numbers are logged.
 Change any of these by saying so.
 
 - A draft can be saved and finished later, and discarded with its files.
-- Plan numbers need the state's and the LGA or LCDA's abbreviations: without them
-  approval is refused and nothing is numbered.
+- Plan numbers need the state's and the LGA's abbreviations: without them approval
+  is refused and nothing is numbered. An LCDA's abbreviation is optional; without
+  it the LGA's is printed.
 - The record copy verification is not run on a direct Clearance (the plan asks
   for it in Regularization and Revocation).
 - The fee is worked out and stored at approval, with the fee table's version.

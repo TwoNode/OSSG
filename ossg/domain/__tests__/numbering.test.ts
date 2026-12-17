@@ -54,7 +54,7 @@ describe("planNumberText", () => {
     ).toEqual({
       ok: false,
       problems: [
-        "The LGA or LCDA has no abbreviation.",
+        "The LGA has no abbreviation.",
         "Block Number: use letters, digits, spaces and hyphens.",
         "Plot Number is missing.",
       ],
