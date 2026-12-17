@@ -240,6 +240,8 @@ export type CaseDetail = CaseRow & {
     changeCoordinates: boolean;
     /** Revocation Officer 1 may correct the plan number read from the drawing. */
     changePlanNumber: boolean;
+    /** The Zonal Officer may type the name when the PDF could not give it. */
+    changeName: boolean;
     upload: boolean;
     submit: boolean;
     approve: boolean;

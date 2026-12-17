@@ -9,6 +9,7 @@ import {
   type CaseSaved,
   type CaseService,
 } from "@/ossg/domain/cases";
+import { NAME_NOT_READ } from "@/ossg/domain/planName";
 import { flagText } from "@/ossg/domain/revocation";
 import { PillarTableEditor } from "@/ossg/web/components/revocation/PillarTableEditor";
 import { PlanNumberPanel } from "@/ossg/web/components/revocation/PlanNumberPanel";
@@ -20,6 +21,7 @@ import {
   SignPanel,
 } from "@/ossg/web/components/regularization/DecisionPanels";
 import { DocumentsPanel } from "@/ossg/web/components/regularization/DocumentsPanel";
+import { NameOnPlanPanel } from "@/ossg/web/components/regularization/NameOnPlanPanel";
 import { CoordinatesEditor } from "@/ossg/web/components/regularization/CoordinatesEditor";
 import { PlanMap } from "@/ossg/web/components/map/PlanMap";
 import { planShape } from "@/ossg/web/components/map/planShape";
@@ -37,6 +39,8 @@ const EVENTS: Record<string, string> = {
   SIGNED: "Signed",
   PLAN_NUMBER_CHANGED: "Plan number entered",
   PLAN_NUMBER_READ: "Plan number read from the PDF",
+  NAME_READ: "Name read from the PDF",
+  NAME_CHANGED: "Name on the plan entered",
 };
 
 /** Revocation has more than one approval, so each says where the plan went. */
@@ -91,7 +95,7 @@ export default function CaseScreen() {
     <div>
       <PageHeading
         title={plan.planNumber ?? "No plan number"}
-        description={`${plan.nameOnPlan} · ${plan.areaName}`}
+        description={`${plan.nameOnPlan || NAME_NOT_READ} · ${plan.areaName}`}
         action={<StageBadge stage={plan.stage} returned={plan.returned} />}
       />
       {returned && (
@@ -159,6 +163,13 @@ export default function CaseScreen() {
           {plan.can.changePlanNumber && (
             <PlanNumberPanel
               key={`number-${plan.version}-${plan.planNumber}`}
+              plan={plan}
+              onDone={finish}
+            />
+          )}
+          {plan.can.changeName && (
+            <NameOnPlanPanel
+              key={`name-${plan.version}-${plan.nameOnPlan}`}
               plan={plan}
               onDone={finish}
             />

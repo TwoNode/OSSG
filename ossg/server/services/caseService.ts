@@ -54,7 +54,8 @@ export type { CoordinatesInput };
 export const CASE_PAGE_SIZE = 30;
 
 export type NewCaseInput = CoordinatesInput & {
-  nameOnPlan: string;
+  /** Not asked for: it is read from the plan's PDF when that is added. */
+  nameOnPlan?: string;
   location?: string;
   /** What the plan number format asks for. */
   values?: Record<string, string>;
@@ -116,7 +117,7 @@ export async function createCase(
     const created = await tx.ossgCase.create({
       data: {
         stateId: area.stateId,
-        nameOnPlan: input.nameOnPlan,
+        nameOnPlan: input.nameOnPlan ?? "",
         location: input.location || null,
         areaId: area.id,
         crs: input.crs,
@@ -162,7 +163,11 @@ export async function createCase(
       action: "CASE_CREATED",
       entity: "Case",
       entityId: created.id,
-      after: { nameOnPlan: input.nameOnPlan, planNumber, areaId: area.id },
+      after: {
+        nameOnPlan: input.nameOnPlan ?? "",
+        planNumber,
+        areaId: area.id,
+      },
     });
     return {
       id: created.id,
@@ -397,6 +402,7 @@ export async function getCase(
     can: {
       changeCoordinates: theirs && first,
       changePlanNumber: theirs && first && service === "REVOCATION",
+      changeName: theirs && first && service === "REGULARIZATION",
       upload: theirs && UPLOAD_STAGES[service].includes(stage),
       submit: theirs && first,
       approve: theirs && !first && !signing,

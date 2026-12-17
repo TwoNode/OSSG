@@ -1,6 +1,7 @@
 "use client";
 
 /** Every plan of one service on one map, coloured by where it is. */
+import { NAME_NOT_READ } from "@/ossg/domain/planName";
 import { useEffect, useMemo, useState } from "react";
 import {
   FLOWS,
@@ -47,7 +48,7 @@ export function CasesMap({ service }: { service: CaseService }) {
         ...planShape({ ...plan, onMap: plan }),
         popup: {
           title: plan.planNumber ?? "No plan number",
-          detail: `${plan.nameOnPlan} · ${stageLabel(plan.stage, plan.returned)}`,
+          detail: `${plan.nameOnPlan || NAME_NOT_READ} · ${stageLabel(plan.stage, plan.returned)}`,
           href: `${SERVICE_PATHS[service]}/${plan.id}`,
           action: "Open the plan",
         },
