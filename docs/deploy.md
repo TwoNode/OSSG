@@ -34,12 +34,21 @@ Every name is in [`.env.example`](../.env.example).
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` | A key limited to reading, writing and deleting `ossg/*` in that bucket.                          |
 | `SURFBOARD_API_URL`                                                           | Surfboard's public address. OSSG calls its API there, and emails to surveyors link to its pages. |
 | `SURFBOARD_LINK_SECRET`                                                       | Signs OSSG's calls to Surfboard. Same value on both sides.                                       |
+| `SURFBOARD_PROTECTION_BYPASS`                                                 | Staging only. Leave empty for a live Surfboard (see the note after this table).                  |
 | `OSSG_PARTNER_SECRET`                                                         | Signs Surfboard's calls to OSSG. Same value on both sides, different from the one above.         |
 | `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`                                      | `<Surfboard address>/surfboard-mda/dashboard`. Read at build time.                               |
 | `OPENAI_API_KEY`                                                              | Optional. Without it Revocation officers type the values themselves.                             |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`   | Optional bot check on sign-in.                                                                   |
 
 Do not set `OSSG_S3_ENDPOINT` (developer machines only).
+
+**A staging Surfboard behind Vercel's sign-in wall.** Vercel answers any request without
+a Vercel login with a redirect to its sign-in page, so OSSG's calls never reach
+Surfboard ("The surveyors' portal is not answering"). Turn on "Protection Bypass for
+Automation" in that Vercel project's settings and put its secret in
+`SURFBOARD_PROTECTION_BYPASS`; OSSG then sends it as `x-vercel-protection-bypass` with
+every call (`host/surfboardClient.ts`). Keep the secret out of the repository and out of
+chat, like the others. A live Surfboard has no wall, so leave the variable empty there.
 
 ## 3. Storage
 

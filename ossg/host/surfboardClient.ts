@@ -45,6 +45,16 @@ const settings = () => {
   return { base, secret };
 };
 
+/**
+ * Only for a staging Surfboard that sits behind Vercel's sign-in wall: Vercel lets a
+ * request through when it carries the project's bypass secret in this header. Without
+ * the variable nothing is added, so a live Surfboard is called exactly as before.
+ */
+export const bypassHeaders = (): Record<string, string> => {
+  const bypass = process.env.SURFBOARD_PROTECTION_BYPASS?.trim();
+  return bypass ? { "x-vercel-protection-bypass": bypass } : {};
+};
+
 export const surfboardConfigured = () =>
   Boolean(process.env.SURFBOARD_API_URL && process.env.SURFBOARD_LINK_SECRET);
 
@@ -79,6 +89,7 @@ export async function callSurfboard<T>(
     response = await fetch(`${base}${fullPath}`, {
       method,
       headers: {
+        ...bypassHeaders(),
         "Content-Type": "application/json",
         "X-OSSG-Timestamp": timestamp,
         "X-OSSG-Signature": sign(
