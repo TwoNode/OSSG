@@ -13,8 +13,11 @@ Which pages each role opens: [`access.md`](access.md).
 The product name Surfboard is **not written** anywhere an officer, a surveyor or a
 visitor reads: pages, headings, messages, notifications and the front page say "the
 surveyors' portal", "your application" or nothing at all. It stays in code, in the
-page and API addresses (`/ossg/surfboard-clearance`), in settings names and in
-these documents. When you add text, keep it out of the words people read.
+API addresses (`/api/v1/ossg/surfboard-clearance`), in error codes, in settings names
+and in these documents. The pages an officer opens are called
+`/ossg/clearance-applications`; the old address `/ossg/surfboard-clearance` forwards
+to it (`next.config.mjs`), because notifications saved earlier still link there. When
+you add text, keep it out of the words people read.
 
 ## The front page
 

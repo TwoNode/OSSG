@@ -80,7 +80,7 @@ export default function HomeScreen() {
                     : service.id === "clearance"
                       ? mayClearDirectly(me)
                         ? "/ossg/clearance"
-                        : "/ossg/surfboard-clearance"
+                        : "/ossg/clearance-applications"
                       : null;
             const card = (
               <Card

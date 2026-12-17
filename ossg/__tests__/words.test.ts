@@ -74,7 +74,8 @@ describe("words on the screen", () => {
     }
     const fine = [
       'import { x } from "@/ossg/host/surfboardClient";',
-      'href="/ossg/surfboard-clearance/map"',
+      'href="/ossg/clearance-applications/map"',
+      'ossgFetch<MapShape[]>("/surfboard-clearance/map")',
       "plan.surfboardPlanId",
       'source: "SURFBOARD",',
       "await callSurfboard<Wire[]>(",

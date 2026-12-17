@@ -10,7 +10,7 @@ so an officer who knows one knows the other.
 | :-------------------------------------------------------------------------- | :--------------------: | :------: |
 | Regularization map (`/ossg/regularization/map`)                             |          yes           |   yes    |
 | Revocation map (`/ossg/revocation/map`)                                     |          yes           |   yes    |
-| Clearance map (`/ossg/surfboard-clearance/map`)                             |          yes           |   yes    |
+| Clearance map (`/ossg/clearance-applications/map`)                          |          yes           |   yes    |
 | The small map on one plan, on an application, and on the public verify page |           no           |   yes    |
 
 The three full maps set `viewer` on `PlanMap`; the small ones leave it off, because

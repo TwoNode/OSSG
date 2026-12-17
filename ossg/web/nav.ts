@@ -38,7 +38,7 @@ export function navPages(me: {
           {
             icon: FileCheck2,
             label: "Clearance applications",
-            url: "/ossg/surfboard-clearance",
+            url: "/ossg/clearance-applications",
           },
         ]
       : []),
@@ -48,7 +48,7 @@ export function navPages(me: {
           {
             icon: MapIcon,
             label: "Clearance map",
-            url: "/ossg/surfboard-clearance/map",
+            url: "/ossg/clearance-applications/map",
           },
         ]
       : []),

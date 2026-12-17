@@ -71,19 +71,19 @@ Regularization
 
 Clearance map only
 └── Surveyor General
-    └── /ossg/surfboard-clearance/map          Every application on a map, with no link into
+    └── /ossg/clearance-applications/map          Every application on a map, with no link into
                                                the applications (the map viewer, map-viewer.md)
 
 Clearance
 ├── Clearance Charting Officer
-│   ├── /ossg/surfboard-clearance              Applications from Surfboard, by state of play
-│   ├── /ossg/surfboard-clearance/map          Every application on a map
-│   └── /ossg/surfboard-clearance/[applicationId]   Plans and files; approve charting
+│   ├── /ossg/clearance-applications              Applications from Surfboard, by state of play
+│   ├── /ossg/clearance-applications/map          Every application on a map
+│   └── /ossg/clearance-applications/[applicationId]   Plans and files; approve charting
 │                                                   first, or raise a query
 └── Clearance Officer
-    ├── /ossg/surfboard-clearance              Applications from Surfboard, by state of play
-    ├── /ossg/surfboard-clearance/map          Every application on a map
-    ├── /ossg/surfboard-clearance/[applicationId]   Approve after charting and give
+    ├── /ossg/clearance-applications              Applications from Surfboard, by state of play
+    ├── /ossg/clearance-applications/map          Every application on a map
+    ├── /ossg/clearance-applications/[applicationId]   Approve after charting and give
     │                                               the numbers, or raise a query
     └── with "direct route" switched on (may also approve without charting)
         ├── /ossg/clearance                        Own drafts, and approved ones

@@ -97,7 +97,7 @@ application is with the officers (`OPEN_CLEARANCE`; Surfboard checks its own hol
 | Locks, payments   | `server/services/planLocks.ts`, `server/services/payments.ts`                                                                                                |
 | Host adapters     | `host/receipts.ts`, `host/surfboardPlans.ts`, `host/surfboardClient.ts`                                                                                      |
 | Routes            | surveyor (called by Surfboard's server, signed) `/api/v1/partner/surfboard/clearance/*`; officers `/api/v1/ossg/surfboard-clearance/*`                       |
-| Pages             | surveyor `/surfboard/dashboard/clearance/*` (built in Surfboard's repository); officers `/ossg/surfboard-clearance/*` ([`access.md`](access.md))             |
+| Pages             | surveyor `/surfboard/dashboard/clearance/*` (built in Surfboard's repository); officers `/ossg/clearance-applications/*` ([`access.md`](access.md))          |
 
 ## Choices that are mine, to confirm
 

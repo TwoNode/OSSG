@@ -257,7 +257,7 @@ export async function approveApplication(
         {
           title: "Ready for the Clearance Officer",
           body: `${found.surconNumber}: charting approved by ${name}.`,
-          link: `/ossg/surfboard-clearance/${id}`,
+          link: `/ossg/clearance-applications/${id}`,
         },
       ]);
       return { number: null, finished: false, found, given: [] };
@@ -448,7 +448,7 @@ export async function raiseQuery(
         {
           title: "Application queried",
           body: `${current.surconNumber}: ${OSSG_ROLE_LABELS[role]} ${name} raised a query.`,
-          link: `/ossg/surfboard-clearance/${id}`,
+          link: `/ossg/clearance-applications/${id}`,
         },
       ]
     );
@@ -573,7 +573,7 @@ export async function applicationMap(
         application.status === "APPROVED" &&
         !application.approvals.some((a) => a.role === "CLEARANCE_CHARTING"),
     });
-    const href = `/ossg/surfboard-clearance/${application.id}`;
+    const href = `/ossg/clearance-applications/${application.id}`;
     for (const plan of application.plans) {
       shapes.push({
         id: plan.id,
