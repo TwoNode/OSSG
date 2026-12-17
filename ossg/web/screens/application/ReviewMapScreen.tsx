@@ -32,7 +32,7 @@ export default function ReviewMapScreen() {
     <div>
       <PageHeading
         title="Clearance map"
-        description="Press a parcel to open its application."
+        description="Search for a plan or a place, and press a parcel to see where its application stands."
       />
       {error && <Notice>{error}</Notice>}
       <ul className="mb-3 flex flex-wrap gap-4 text-sm">
@@ -56,6 +56,7 @@ export default function ReviewMapScreen() {
         shapes={shapes ?? []}
         label="Clearance applications"
         className="h-[70vh]"
+        viewer
       />
     </div>
   );

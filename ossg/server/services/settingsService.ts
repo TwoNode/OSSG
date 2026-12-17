@@ -140,7 +140,8 @@ export async function getReadiness(): Promise<string[]> {
       getSetting("clearance.revenueCode"),
       getSetting("verification.baseUrl"),
       prisma.ossgAdminArea.count({
-        where: { level: { in: ["STATE", "LGA", "LCDA"] }, abbreviation: null },
+        // An LCDA or ward without one prints its LGA's, so only these must be set.
+        where: { level: { in: ["STATE", "LGA"] }, abbreviation: null },
       }),
       prisma.ossgOfficerRole.count({
         where: { role: "SURVEYOR_GENERAL", officer: { isActive: true } },
@@ -156,7 +157,7 @@ export async function getReadiness(): Promise<string[]> {
     problems.push("The administrative areas have not been loaded.");
   } else if (missingAbbreviations > 0) {
     problems.push(
-      `${missingAbbreviations} state, LGA or LCDA ${missingAbbreviations === 1 ? "abbreviation is" : "abbreviations are"} missing.`
+      `${missingAbbreviations} state or LGA ${missingAbbreviations === 1 ? "abbreviation is" : "abbreviations are"} missing.`
     );
   }
   if (surveyorGenerals === 0) {

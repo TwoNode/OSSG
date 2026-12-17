@@ -11,6 +11,13 @@ describe("settings", () => {
     }
   );
 
+  it("starts with the password at signing off, and takes only true or false", () => {
+    const { schema, initial } = OSSG_SETTINGS["signing.requirePassword"];
+    expect(initial).toBe(false);
+    expect(schema.safeParse(true).success).toBe(true);
+    expect(schema.safeParse("yes").success).toBe(false);
+  });
+
   it("knows its keys, and nothing inherited from Object", () => {
     expect(isOssgSettingKey("clearance.fees")).toBe(true);
     expect(isOssgSettingKey("toString")).toBe(false);

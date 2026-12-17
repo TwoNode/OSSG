@@ -20,6 +20,7 @@ import {
   planWaitingMessage,
   type NotificationMessage,
 } from "@/ossg/domain/notifications";
+import { NAME_NOT_READ } from "@/ossg/domain/planName";
 import { AREA_ROLES, OSSG_ROLE_LABELS } from "@/ossg/domain/roles";
 import type { OssgActor } from "@/ossg/server/withOssg";
 import { writeAudit } from "@/ossg/server/services/auditService";
@@ -76,7 +77,7 @@ async function tell(
 ): Promise<boolean> {
   const role = STAGE_ROLES[stage];
   if (!role) return false;
-  const label = plan.planNumber ?? plan.nameOnPlan;
+  const label = plan.planNumber ?? (plan.nameOnPlan || NAME_NOT_READ);
 
   const inAreas = AREA_ROLES.includes(role);
   const ids = !inAreas
@@ -159,6 +160,12 @@ async function sendOn(
   const to = nextStage(plan.service, from)!;
   if (!plan.planNumber && plan.service === "REVOCATION") {
     throw invalid("planNumber", "Enter the plan number first.");
+  }
+  if (!plan.nameOnPlan.trim()) {
+    throw invalid(
+      "nameOnPlan",
+      "The name on the plan has not been read from the PDF. Type it in first."
+    );
   }
   const cad = await prisma.ossgDocument.count({
     where: { caseId: plan.id, kind: "CAD" },

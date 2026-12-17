@@ -240,6 +240,8 @@ export type CaseDetail = CaseRow & {
     changeCoordinates: boolean;
     /** Revocation Officer 1 may correct the plan number read from the drawing. */
     changePlanNumber: boolean;
+    /** The Zonal Officer may type the name when the PDF could not give it. */
+    changeName: boolean;
     upload: boolean;
     submit: boolean;
     approve: boolean;
@@ -251,6 +253,8 @@ export type CaseDetail = CaseRow & {
   signed: SignedView | null;
   /** False when the officer may sign but has no signature on file. */
   hasSignature: boolean;
+  /** Whether signing asks for the officer's password (a setting, off to begin with). */
+  signNeedsPassword: boolean;
   /** Comments to pick from when returning. */
   savedComments: string[];
 };

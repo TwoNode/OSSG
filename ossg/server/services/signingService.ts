@@ -1,9 +1,12 @@
 /**
  * The Surveyor General’s signature on a plan: the page is drawn as a picture,
- * the QR code and signature are drawn on it, and that picture is the signed PDF.
- * The signature is recorded only once the file is stored.
+ * the QR code, the signature and the writing under it (name, designation, state
+ * and date) are drawn on it, and that picture is the signed PDF.
+ * The signature is recorded only once the file is stored. The Surveyor General is
+ * asked for their password only while the Office has turned that on in Settings.
  */
 import crypto from "node:crypto";
+import path from "node:path";
 import bcrypt from "bcryptjs";
 import QRCode from "qrcode";
 import { prisma } from "@/ossg/host/db";
@@ -24,6 +27,7 @@ import {
   writeFile,
 } from "@/ossg/host/storage";
 import { DOWNLOAD_ROLES, FLOWS, STAGE_ROLES } from "@/ossg/domain/cases";
+import { OSSG_CONFIG } from "@/ossg/domain/config";
 import { AREA_ROLES } from "@/ossg/domain/roles";
 import type { CrsCode } from "@/ossg/domain/geometry";
 import type { Point } from "@/ossg/domain/matching";
@@ -31,7 +35,10 @@ import { jpegPdf } from "@/ossg/domain/imagePdf";
 import { planSignedMessage } from "@/ossg/domain/notifications";
 import {
   placeOnPage,
+  placeSignatureText,
   renderScale,
+  signatureLines,
+  signatureRegion,
   type Placement,
   type PublicPlan,
 } from "@/ossg/domain/signing";
@@ -82,12 +89,40 @@ async function confirmPassword(officerId: string, password: string) {
   }
 }
 
-/** The page with the QR code and signature on it, as a PDF. */
+/**
+ * The plain typeface the lines under the signature are written in: Liberation Sans,
+ * which the host already ships for reading drawings (public/pdfjs/standard_fonts, and
+ * next.config.mjs names that folder for the signing route). Registered once.
+ */
+const FONT_FOLDER = path.join(
+  process.cwd(),
+  "public",
+  "pdfjs",
+  "standard_fonts"
+);
+let fontsRegistered = false;
+function registerFonts(fonts: {
+  registerFromPath(file: string, alias: string): unknown;
+}) {
+  if (fontsRegistered) return;
+  fonts.registerFromPath(
+    path.join(FONT_FOLDER, "LiberationSans-Regular.ttf"),
+    "OssgSans"
+  );
+  fonts.registerFromPath(
+    path.join(FONT_FOLDER, "LiberationSans-Bold.ttf"),
+    "OssgSansBold"
+  );
+  fontsRegistered = true;
+}
+
+/** The page with the QR code, the signature and the writing under it, as a PDF. */
 async function stamp(
   source: Buffer,
   signature: Buffer,
   url: string,
-  placement: Placement
+  placement: Placement,
+  lines: string[]
 ) {
   const page = await renderOnlyPage(source, renderScale);
   if (!("canvas" in page)) {
@@ -96,7 +131,8 @@ async function stamp(
       `The drawing has ${page.pages} pages. Return it for a single page.`
     );
   }
-  const { loadImage } = await import("@napi-rs/canvas");
+  const { loadImage, GlobalFonts } = await import("@napi-rs/canvas");
+  registerFonts(GlobalFonts);
   const image = await loadImage(signature);
   const { canvas, pxPerPt } = page;
   const at = placeOnPage(canvas, pxPerPt, placement, image);
@@ -112,6 +148,26 @@ async function stamp(
     at.signature.height
   );
   context.globalCompositeOperation = "source-over";
+
+  // Name, designation, state and date, under the signature.
+  const font = (px: number, bold: boolean) =>
+    `${px}px ${bold ? "OssgSansBold" : "OssgSans"}, sans-serif`;
+  const written = placeSignatureText(
+    canvas,
+    signatureRegion(canvas, placement),
+    lines,
+    (text, px, bold) => {
+      context.font = font(px, bold);
+      return context.measureText(text).width;
+    }
+  );
+  context.fillStyle = "#000000";
+  context.textAlign = "left";
+  context.textBaseline = "top";
+  for (const line of written.lines) {
+    context.font = font(written.fontPx, line.bold);
+    context.fillText(line.text, written.x, line.y);
+  }
 
   const code = await loadImage(
     await QRCode.toBuffer(url, {
@@ -131,14 +187,20 @@ async function stamp(
 export async function signPlan(
   actor: OssgActor,
   caseId: string,
-  input: { version: number; password: string }
+  input: { version: number; password?: string }
 ): Promise<{ verifyUrl: string }> {
   const plan = await findCase(caseId);
   if (!(await holds(prisma, actor, plan, "SURVEYOR_GENERAL"))) {
     throw new ConflictError("This plan is not with you.");
   }
   if (plan.version !== input.version) throw changedElsewhere();
-  await confirmPassword(actor.id, input.password);
+  // The password is asked for only while the Office has turned that on in Settings.
+  if ((await getSetting("signing.requirePassword")).value) {
+    if (!input.password) {
+      throw invalid("password", "Type your password to sign.");
+    }
+    await confirmPassword(actor.id, input.password);
+  }
 
   const signature = await signatureInUse(actor.id);
   if (!signature) {
@@ -158,7 +220,15 @@ export async function signPlan(
   ]);
   const publicId = crypto.randomBytes(16).toString("base64url");
   const verifyUrl = `${base.value}${publicId}`;
-  const signed = await stamp(source, image, verifyUrl, placement.value);
+  // One moment for the printed date and for the record.
+  const signedAt = new Date();
+  const lines = signatureLines({
+    name: signature.name,
+    designation: signature.designation,
+    state: `${OSSG_CONFIG.homeState} State`,
+    signedAt,
+  });
+  const signed = await stamp(source, image, verifyUrl, placement.value, lines);
   const key = `ossg/signed/${caseId}/${publicId}.pdf`;
   await writeFile(key, signed, "application/pdf");
 
@@ -184,6 +254,7 @@ export async function signPlan(
           planNumber: plan.planNumber,
           nameOnPlan: plan.nameOnPlan,
           areaSqm: plan.areaSqm,
+          signedAt,
           crs: plan.crs,
           corners: plan.corners as object,
           signatureId: signature.id,

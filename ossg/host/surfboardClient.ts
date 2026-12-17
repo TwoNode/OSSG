@@ -31,7 +31,9 @@ export function surfboardPageUrl(path: string): string | null {
 
 /** Raised when Surfboard cannot be reached or answers with something unexpected. */
 export class SurfboardUnavailableError extends ApiError {
-  constructor(message = "Surfboard is not answering. Try again in a moment.") {
+  constructor(
+    message = "The surveyors' portal is not answering. Try again in a moment."
+  ) {
     super(503, "SURFBOARD_UNAVAILABLE", message);
   }
 }
@@ -41,6 +43,16 @@ const settings = () => {
   const secret = process.env.SURFBOARD_LINK_SECRET;
   if (!base || !secret) throw new SurfboardUnavailableError();
   return { base, secret };
+};
+
+/**
+ * Only for a staging Surfboard that sits behind Vercel's sign-in wall: Vercel lets a
+ * request through when it carries the project's bypass secret in this header. Without
+ * the variable nothing is added, so a live Surfboard is called exactly as before.
+ */
+export const bypassHeaders = (): Record<string, string> => {
+  const bypass = process.env.SURFBOARD_PROTECTION_BYPASS?.trim();
+  return bypass ? { "x-vercel-protection-bypass": bypass } : {};
 };
 
 export const surfboardConfigured = () =>
@@ -77,6 +89,7 @@ export async function callSurfboard<T>(
     response = await fetch(`${base}${fullPath}`, {
       method,
       headers: {
+        ...bypassHeaders(),
         "Content-Type": "application/json",
         "X-OSSG-Timestamp": timestamp,
         "X-OSSG-Signature": sign(
@@ -99,8 +112,8 @@ export async function callSurfboard<T>(
   if (response.ok && payload?.success) return payload.data;
   if (!payload) throw new SurfboardUnavailableError();
   if (payload.success) throw new SurfboardUnavailableError();
-  const message = payload.error ?? "Surfboard refused the request.";
-  if (response.status === 404) throw new NotFoundError("Surfboard record");
+  const message = payload.error ?? "The surveyors' portal refused the request.";
+  if (response.status === 404) throw new NotFoundError("Record");
   if (response.status === 409) throw new ConflictError(message);
   if (response.status === 400 && payload.code === "VALIDATION_ERROR") {
     throw new ValidationError(payload.details ?? { _: message }, message);

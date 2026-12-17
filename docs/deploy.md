@@ -34,12 +34,30 @@ Every name is in [`.env.example`](../.env.example).
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` | A key limited to reading, writing and deleting `ossg/*` in that bucket.                          |
 | `SURFBOARD_API_URL`                                                           | Surfboard's public address. OSSG calls its API there, and emails to surveyors link to its pages. |
 | `SURFBOARD_LINK_SECRET`                                                       | Signs OSSG's calls to Surfboard. Same value on both sides.                                       |
+| `SURFBOARD_PROTECTION_BYPASS`                                                 | Staging only. Leave empty for a live Surfboard (see the note after this table).                  |
 | `OSSG_PARTNER_SECRET`                                                         | Signs Surfboard's calls to OSSG. Same value on both sides, different from the one above.         |
 | `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`                                      | `<Surfboard address>/surfboard-mda/dashboard`. Read at build time.                               |
+| `OSSG_ROOT_DOMAIN`                                                            | Production only: `surveyorgeneral.org`. Turns the front door on. Unset on staging.               |
+| `OSSG_ONBOARDED_STATES`                                                       | Production only: states taken on, comma separated (`lagos`). Lagos if unset.                     |
 | `OPENAI_API_KEY`                                                              | Optional. Without it Revocation officers type the values themselves.                             |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`   | Optional bot check on sign-in.                                                                   |
 
 Do not set `OSSG_S3_ENDPOINT` (developer machines only).
+
+**Addresses.** Lagos production is `https://lagos.surveyorgeneral.org` (Vercel project
+`ossg-production`, branch `prod`); staging is `https://staging.surveyorgeneral.org`
+(project `ossg-staging`, branch `main`). On the production project `www.surveyorgeneral.org`
+shows only the landing page and `surveyorgeneral.org` forwards to it; `BASE_URL`, the
+uploads' CORS rule and the QR code address use the Lagos address (ossg/docs/platform.md,
+Addresses).
+
+**A staging Surfboard behind Vercel's sign-in wall.** Vercel answers any request without
+a Vercel login with a redirect to its sign-in page, so OSSG's calls never reach
+Surfboard ("The surveyors' portal is not answering"). Turn on "Protection Bypass for
+Automation" in that Vercel project's settings and put its secret in
+`SURFBOARD_PROTECTION_BYPASS`; OSSG then sends it as `x-vercel-protection-bypass` with
+every call (`host/surfboardClient.ts`). Keep the secret out of the repository and out of
+chat, like the others. A live Surfboard has no wall, so leave the variable empty there.
 
 ## 3. Storage
 
@@ -93,7 +111,8 @@ DATABASE_URL=... BASE_URL=https://ossg.example.com \
 
 ## 5. Set up the Office (Super Admin, in this order)
 
-1. **Areas**: load the state, then give the state, LGAs and LCDAs their abbreviations.
+1. **Areas**: load the state, then give the state and every LGA an abbreviation. An
+   LCDA may have its own; without one its plan numbers print the LGA's.
 2. **Officers**: add each officer and role, then assign areas. Switch on the direct
    Clearance route only for those who should have it.
 3. **Signatures**: upload the Surveyor General's signature.
@@ -106,7 +125,9 @@ DATABASE_URL=... BASE_URL=https://ossg.example.com \
      Confirm. It is printed in the QR code of every signed plan and cannot be
      changed on a plan once signed, so use an address that will last.
    - QR code and signature position: one fixed place on the page for every plan.
-     Try it on a real survey sheet, because the code covers whatever is there.
+     Try it on a real survey sheet, because the code covers whatever is there. The
+     name, designation, state and date are written under the signature box, so
+     leave room for four lines below it.
 
 The Settings screen lists what is still missing. It does not check the fees or the
 numbering starting points.
@@ -142,8 +163,9 @@ are set, Surfboard's Clearance pages do not exist and its plans behave as before
   only been tried on made-up receipts.
 - **A real survey sheet.** Both the drawing check and the QR position were tried only
   on a text page made for the rehearsal.
-- **Google imagery** on the result sheet is shifted by a constant for Lagos
-  (`ossg/host/geo.ts`); check one known parcel.
+- **Google imagery** on the result sheet and on every map is shifted by a constant
+  for Lagos (`ossg/host/geo.ts`); check one known parcel on Google Hybrid, on a map
+  and on the sheet.
 
 ## Looking after it
 

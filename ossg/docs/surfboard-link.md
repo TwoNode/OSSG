@@ -25,12 +25,17 @@ signature that does not match (compare in constant time). Answers are the usual
 | OSSG → Surfboard | `SURFBOARD_LINK_SECRET` | `timestamp.METHOD.path.body` (path without query)                   |
 | Surfboard → OSSG | `OSSG_PARTNER_SECRET`   | `timestamp.METHOD.path\|surveyorId.body` and header `X-Surveyor-Id` |
 
+A staging Surfboard behind Vercel's sign-in wall also needs its Vercel bypass secret:
+OSSG adds it as the header `x-vercel-protection-bypass` when `SURFBOARD_PROTECTION_BYPASS`
+is set (nothing is added otherwise). It lets the call past Vercel; it does not replace
+the signature, which Surfboard still checks.
+
 The two secrets differ, so a leak of one does not let the holder act as the other
 side. Code: `host/surfboardClient.ts` (OSSG → Surfboard) and `server/surveyorRoute.ts`
 (Surfboard → OSSG). Errors Surfboard returns are mapped back: 400 `VALIDATION_ERROR`
 → a validation error with its `details`, 404 → not found, 409 → a conflict with
-Surfboard's message (shown to the surveyor), anything else or no answer → "Surfboard
-is not answering" (503).
+Surfboard's message (shown to the surveyor), anything else or no answer → "The
+surveyors' portal is not answering" (503).
 
 ## OSSG → Surfboard: `{SURFBOARD_API_URL}/api/v1/partner/ossg`
 
@@ -110,5 +115,5 @@ point, written against OSSG's UI kit, and is not used.
   or a timeout saves nothing here and the officer asks again. If OSSG's commit then
   fails after Surfboard accepted (rare), asking again is safe: `complete` and
   `DELETE` repeat without harm.
-- Surfboard down: the apply screen and submit say "Surfboard is not answering";
+- Surfboard down: the apply screen and submit say "The surveyors' portal is not answering";
   officers can still read applications, which are OSSG's own rows and snapshots.

@@ -5,6 +5,7 @@
  *   OSSG_TEST_DATABASE_URL=postgresql://... npx vitest run --project integration ossg
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { signedDateText } from "@/ossg/domain/signing";
 
 const url = process.env.OSSG_TEST_DATABASE_URL;
 if (url) {
@@ -35,6 +36,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
   let submission: typeof import("@/ossg/server/services/stageService");
   let signing: typeof import("@/ossg/server/services/signingService");
   let signatures: typeof import("@/ossg/server/services/signatureService");
+  let settings: typeof import("@/ossg/server/services/settingsService");
   let maps: typeof import("@/ossg/server/services/mapService");
 
   type Actor = Parameters<typeof cases.createCase>[0];
@@ -88,6 +90,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     submission = await import("@/ossg/server/services/stageService");
     signing = await import("@/ossg/server/services/signingService");
     signatures = await import("@/ossg/server/services/signatureService");
+    settings = await import("@/ossg/server/services/settingsService");
     maps = await import("@/ossg/server/services/mapService");
     const { utmToLonLat } = await import("@/lib/geo/crs");
 
@@ -308,6 +311,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(after.can).toEqual({
       changeCoordinates: false,
       changePlanNumber: false,
+      changeName: false,
       upload: false,
       submit: false,
       approve: false,
@@ -541,11 +545,94 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
   const sign = (actor: Actor, id: string, v: number, password = PASSWORD) =>
     signing.signPlan(actor, id, { version: v, password });
 
+  /** The Office turning the password on (or off again) in Settings. */
+  const askForPassword = async (on: boolean) =>
+    settings.updateSetting(
+      north,
+      "signing.requirePassword",
+      on,
+      (await settings.getSetting("signing.requirePassword")).version
+    );
+
+  it("signs without a password while the setting is off, which is how it starts", async () => {
+    const { id, general } = await atSigning();
+    await addSignature(general.id);
+    const before = await cases.getCase(general, id);
+    expect(before.signNeedsPassword).toBe(false);
+    expect((await settings.getSetting("signing.requirePassword")).value).toBe(
+      false
+    );
+    const { verifyUrl } = await signing.signPlan(general, id, {
+      version: before.version,
+    });
+    expect(verifyUrl).toMatch(/\/verify\//);
+    expect((await cases.getCase(general, id)).stage).toBe("SIGNED");
+  });
+
+  it("asks for the password once the Office turns that on, and stops asking when it is turned off", async () => {
+    const { id, general } = await atSigning();
+    await addSignature(general.id);
+    await askForPassword(true);
+    const on = await cases.getCase(general, id);
+    expect(on.signNeedsPassword).toBe(true);
+    await expect(
+      signing.signPlan(general, id, { version: on.version })
+    ).rejects.toThrow(/Type your password/);
+    await expect(sign(general, id, on.version, "wrong")).rejects.toThrow(
+      /not your password/
+    );
+    expect((await cases.getCase(general, id)).stage).toBe("SURVEYOR_GENERAL");
+
+    await askForPassword(false);
+    expect((await cases.getCase(general, id)).signNeedsPassword).toBe(false);
+    await signing.signPlan(general, id, { version: on.version });
+    expect((await cases.getCase(general, id)).stage).toBe("SIGNED");
+  });
+
+  it("writes the name, designation, state and date under the signature", async () => {
+    const { id, general } = await atSigning();
+    await addSignature(general.id);
+    await sign(general, id, await version(id));
+    const signed = await prisma.ossgSignedDocument.findUniqueOrThrow({
+      where: { caseId: id },
+    });
+    // The one moment is on the record: the printed date is read from it.
+    expect(signedDateText(signed.signedAt)).toMatch(
+      /^[A-Z][a-z]+ \d{1,2}, \d{4}$/
+    );
+
+    // Dark marks in the strip below the signature box (72-95% across, from 91% down),
+    // and in the same strip on the other side of the page, where nothing is written.
+    const { renderOnlyPage } = await import("@/ossg/host/pdfRender");
+    const page = await renderOnlyPage(files.get(signed.key)!, () => 1);
+    if (!("canvas" in page)) throw new Error("expected one page");
+    const { width, height } = page.canvas;
+    const dark = (fromPct: number) => {
+      const { data } = page.canvas
+        .getContext("2d")
+        .getImageData(
+          Math.round((fromPct / 100) * width),
+          Math.round(0.91 * height),
+          Math.round(0.23 * width),
+          Math.round(0.09 * height)
+        );
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 110) count++;
+      return count;
+    };
+    expect(dark(72)).toBeGreaterThan(150);
+    expect(dark(5)).toBeLessThan(dark(72) / 5);
+  });
+
   it("signs once, with a password and a signature, and then nothing changes", async () => {
     const { id, saved, examiner, general } = await atSigning();
+    await askForPassword(true);
     const now = await version(id);
     await expect(sign(general, id, now)).rejects.toThrow(/not set up/);
     await addSignature(general.id);
+    await expect(
+      signing.signPlan(general, id, { version: now })
+    ).rejects.toThrow(/Type your password/);
     await expect(sign(general, id, now, "wrong")).rejects.toThrow(
       /not your password/
     );
@@ -574,6 +661,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(detail.can).toEqual({
       changeCoordinates: false,
       changePlanNumber: false,
+      changeName: false,
       upload: false,
       submit: false,
       approve: false,
@@ -599,9 +687,10 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     await expect(signing.publicPlan("no-such-plan")).rejects.toThrow();
   });
 
-  it("stops password guessing", async () => {
+  it("stops password guessing, while the Office asks for the password", async () => {
     const { id, general } = await atSigning();
     await addSignature(general.id);
+    await askForPassword(true);
     const now = await version(id);
     for (let i = 0; i < 5; i++) {
       await expect(sign(general, id, now, "wrong")).rejects.toThrow(
@@ -624,5 +713,108 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     // In Nigeria, not swapped round.
     expect(plan.ring[0][0]).toBeGreaterThan(2);
     expect(plan.ring[0][1]).toBeLessThan(14);
+  });
+
+  describe("the name on the plan", () => {
+    const titleBlock = (name: string) => [
+      "PLAN SHEWING PROPERTY",
+      "SAID TO BELONG TO",
+      name,
+      "BEING",
+      "PLOT 1 OF SOMEWHERE",
+    ];
+    /** A plan made the way the screen now makes it: no name. */
+    const bare = async () => {
+      const saved = await cases.createCase(north, {
+        crs: "EPSG:26331",
+        coordinates: plot(540000, 720000),
+      });
+      await upload(north, saved.id, "CAD", Buffer.from("0\nSECTION"));
+      return saved;
+    };
+
+    it("is not asked for when the plan is made, and holds the plan back", async () => {
+      const saved = await bare();
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("");
+      expect(plan.can.changeName).toBe(true);
+      await expect(
+        submission.submitPlan(north, saved.id, plan.version)
+      ).rejects.toThrow(/name on the plan has not been read/);
+    });
+
+    it("is read from the PDF's title block, once", async () => {
+      const saved = await bare();
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing([
+          ...good(saved.planNumber!, labels(saved)),
+          ...titleBlock("EXAMPLE FAMILY LTD."),
+        ])
+      );
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("EXAMPLE FAMILY LTD.");
+      expect(plan.events.map((e) => e.action)).toContain("NAME_READ");
+
+      // A later drawing never replaces a name already there.
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing([
+          ...good(saved.planNumber!, labels(saved)),
+          ...titleBlock("SOMEONE ELSE"),
+        ])
+      );
+      expect((await cases.getCase(north, saved.id)).nameOnPlan).toBe(
+        "EXAMPLE FAMILY LTD."
+      );
+      const before = await cases.getCase(north, saved.id);
+      expect(
+        await submission.submitPlan(north, saved.id, before.version)
+      ).toMatchObject({ sent: true });
+    });
+
+    it("is typed by the officer when the PDF does not give it", async () => {
+      const { changeNameOnPlan } =
+        await import("@/ossg/server/services/planName");
+      const saved = await bare();
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing(good(saved.planNumber!, labels(saved)))
+      );
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("");
+
+      // Only the officer holding the plan, and only on the version they saw.
+      await expect(
+        changeNameOnPlan(south, saved.id, {
+          nameOnPlan: "X",
+          version: plan.version,
+        })
+      ).rejects.toThrow(/not with you/);
+      await expect(
+        changeNameOnPlan(north, saved.id, {
+          nameOnPlan: "X",
+          version: plan.version + 1,
+        })
+      ).rejects.toThrow(/Someone else changed/);
+
+      await changeNameOnPlan(north, saved.id, {
+        nameOnPlan: "  Typed Name  ",
+        version: plan.version,
+      });
+      const after = await cases.getCase(north, saved.id);
+      expect(after.nameOnPlan).toBe("Typed Name");
+      expect(after.version).toBe(plan.version + 1);
+      expect(after.events.map((e) => e.action)).toContain("NAME_CHANGED");
+      expect(
+        await submission.submitPlan(north, saved.id, after.version)
+      ).toMatchObject({ sent: true });
+    });
   });
 });

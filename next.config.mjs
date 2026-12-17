@@ -12,6 +12,19 @@ const nextConfig = {
     ];
   },
 
+  // The Clearance application pages used to live under another address. Notifications
+  // saved before the rename still link there, so the old pages forward to the new ones
+  // (the API addresses did not change).
+  async redirects() {
+    return [
+      {
+        source: "/ossg/surfboard-clearance/:path*",
+        destination: "/ossg/clearance-applications/:path*",
+        permanent: false,
+      },
+    ];
+  },
+
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
 
   // The fonts read when a plan is signed (ossg/host/pdfRender.ts).

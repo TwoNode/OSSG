@@ -1,5 +1,1 @@
-import { redirect } from "next/navigation";
-
-export default function Home() {
-  redirect("/ossg");
-}
+export { default, metadata } from "@/ossg/web/screens/LandingScreen";

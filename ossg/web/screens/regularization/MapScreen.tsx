@@ -1,6 +1,7 @@
 "use client";
 
 /** Every plan of one service on one map, coloured by where it is. */
+import { NAME_NOT_READ } from "@/ossg/domain/planName";
 import { useEffect, useMemo, useState } from "react";
 import {
   FLOWS,
@@ -47,7 +48,7 @@ export function CasesMap({ service }: { service: CaseService }) {
         ...planShape({ ...plan, onMap: plan }),
         popup: {
           title: plan.planNumber ?? "No plan number",
-          detail: `${plan.nameOnPlan} · ${stageLabel(plan.stage, plan.returned)}`,
+          detail: `${plan.nameOnPlan || NAME_NOT_READ} · ${stageLabel(plan.stage, plan.returned)}`,
           href: `${SERVICE_PATHS[service]}/${plan.id}`,
           action: "Open the plan",
         },
@@ -59,7 +60,7 @@ export function CasesMap({ service }: { service: CaseService }) {
     <div>
       <PageHeading
         title="Map viewer"
-        description={`Every ${TITLES[service]} plan. Zoom in for plan and pillar numbers; press a parcel to open it.`}
+        description={`Every ${TITLES[service]} plan. Search for a plan or a place, zoom in for plan and pillar numbers, and press a parcel to open it.`}
       />
       {error && <Notice>{error}</Notice>}
       {data && data.total > data.plans.length && (
@@ -90,6 +91,7 @@ export function CasesMap({ service }: { service: CaseService }) {
         shapes={shapes}
         label="Map of all plans"
         className="h-[calc(100dvh-17rem)] min-h-[22rem]"
+        viewer
       />
     </div>
   );

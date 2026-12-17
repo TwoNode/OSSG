@@ -5,12 +5,12 @@ Surveyor General signs it. No fee, and Surfboard plays no part.
 
 ## Stages
 
-| Stage                    | Who                              | May do                                                   |
-| :----------------------- | :------------------------------- | :------------------------------------------------------- |
-| With Zonal Officer       | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, submit |
-| With Examination Officer | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment    |
-| With Surveyor General    | Surveyor General                 | Sign, or return to either earlier stage                  |
-| Signed                   | nobody                           | The signed file is downloaded and checked by its QR code |
+| Stage                    | Who                              | May do                                                                                     |
+| :----------------------- | :------------------------------- | :----------------------------------------------------------------------------------------- |
+| With Zonal Officer       | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, type the name if it was not read, submit |
+| With Examination Officer | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment                                      |
+| With Surveyor General    | Surveyor General                 | Sign, or return to either earlier stage                                                    |
+| Signed                   | nobody                           | The signed file is downloaded and checked by its QR code                                   |
 
 A plan returned to the Zonal Officer passes examination again.
 
@@ -22,6 +22,16 @@ A plan returned to the Zonal Officer passes examination again.
 - **Numbers** are given when the plan is created, inside one transaction with it.
   Changing the shape later keeps matching pillar numbers, numbers new corners and
   frees unused ones. The plan number stays, even if the area changes.
+- **The name on the plan** is not asked for when the plan is made. It is read
+  from the PDF's title block when the officer adds the PDF: the words between
+  "BELONG TO" (or "PROPERTY OF") and "BEING", copied as written
+  (`domain/planName.ts`). Nothing is guessed: a PDF that does not read that way,
+  or whose text has no word breaks, gives no name. Then the Zonal Officer types it
+  on the plan's screen, and the plan **cannot be sent on without a name**. A name
+  already there is never replaced by a later PDF; the officer corrects it by
+  hand. Each reading or typing is in the plan's history. Until then lists show
+  "Name not read yet". The location is no longer asked for on a Regularization
+  plan (Revocation still asks for both).
 - **Coordinates** are projected metres in EPSG:26331 or EPSG:26332, typed, pasted
   from AutoCAD or loaded from a CSV.
 - **Files** are private. Each upload is a new version with its SHA-256.
@@ -51,14 +61,26 @@ for the plan number and every pillar number. Tolerances are a setting.
 
 ## Signing
 
-- Only the Surveyor General, from their own account, typing the password again.
-  Five wrong passwords in 15 minutes stop further tries.
+- Only the Surveyor General, from their own account. The password is not asked for
+  to begin with: the Super Admin can turn **Ask for the password when signing** on
+  in Settings as extra security. While it is on, the Surveyor General types their
+  password again for every plan, and five wrong passwords in 15 minutes stop further
+  tries. While it is off nothing but the click signs, and a signed plan cannot be
+  changed.
 - The Super Admin adds the signature (Signatures page): image, name, designation
   and the day it takes effect. It is never changed: a newer one replaces it.
-- The drawing's one page is drawn at 300 DPI, the signature and a QR code are
-  drawn onto it at the positions in Settings, and that picture is the signed PDF.
+- The drawing's one page is drawn at 300 DPI, the signature, a QR code and the
+  writing under the signature are drawn onto it at the positions in Settings, and
+  that picture is the signed PDF.
+- Under the signature, four lines: the name, the designation, the state ("Lagos
+  State") and the date written as "December 11, 2026" (by the clock in Lagos). The
+  lines share one left edge and the block sits in the middle of the signature's
+  box. The size follows the box and is reduced so the longest line fits its width
+  and the last line ends above the foot of the sheet; the writing is plain (Liberation
+  Sans), the name in bold.
 - Recorded with it: the name and designation that day, the time, and the SHA-256
-  of the signature image, the source drawing and the signed file.
+  of the signature image, the source drawing and the signed file. The date printed
+  and the time recorded are the same moment.
 - The Examination Officer and the Surveyor General download it.
 
 ## The public page
@@ -77,7 +99,9 @@ contacts, no list. 60 requests in 5 minutes from one address.
 - Plan number and stage appear on a parcel when zoomed in, pillar numbers when
   zoomed in further. A label that would cover another is left out until the map
   is closer. Pressing a parcel in the viewer opens it.
-- Streets are from OpenStreetMap.
+- Basemaps (Google Roadmap, Satellite, Hybrid, Terrain, OpenStreetMap), the Lagos
+  shift, search for a plan or a place and full screen: see
+  [`map-viewer.md`](map-viewer.md).
 
 ## Choices made where the plan was silent
 
@@ -103,8 +127,9 @@ Change any of these by saying so.
 - The viewer draws the newest 2,000 plans.
 - A drawing of more than one page cannot be signed.
 - A very large sheet is drawn coarser than 300 DPI (60 million pixels at most).
-- The name and designation are recorded but not written on the page: the
-  signature image and the QR code are all that is added.
+- The writing under the signature needs room below the signature box. If the box is
+  low on the sheet the writing is made smaller; if it is at the very foot it moves up
+  over the box. Set the box with room under it.
 
 ## Built in five pieces
 
