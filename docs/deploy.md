@@ -44,12 +44,36 @@ Every name is in [`.env.example`](../.env.example).
 
 Do not set `OSSG_S3_ENDPOINT` (developer machines only).
 
-**Addresses.** Lagos production is `https://lagos.surveyorgeneral.org` (Vercel project
-`ossg-production`, branch `prod`); staging is `https://staging.surveyorgeneral.org`
-(project `ossg-staging`, branch `main`). On the production project `www.surveyorgeneral.org`
+**Addresses.** Lagos production is `https://lagos.surveyorgeneral.org`; staging is
+`https://staging.surveyorgeneral.org`. On the production side `www.surveyorgeneral.org`
 shows only the landing page and `surveyorgeneral.org` forwards to it; `BASE_URL`, the
 uploads' CORS rule and the QR code address use the Lagos address (ossg/docs/platform.md,
 Addresses).
+
+**One Vercel project.** Both run in one project, `twonode-ossg`, connected to this
+repository. Its production branch is `prod`. It keeps two sets of variables apart:
+
+- **Staging** is a Preview deployment. Its variables are Preview variables limited to
+  the branch `main`, and `staging.surveyorgeneral.org` is assigned to the branch `main`,
+  so every push to `main` updates it.
+- **Production** is the Production deployment. Its variables are the Production
+  variables (including `OSSG_ROOT_DOMAIN` and `OSSG_ONBOARDED_STATES`), and a push to
+  `prod` builds it. Staging variables never reach it and production ones never reach
+  a Preview.
+- **Vercel's own sign-in wall is off for this project.** Vercel treats an address tied
+  to a branch as a preview and, with the wall on, sends every visitor to its sign-in
+  page (the staging address did exactly that for a few minutes on 2026-12-17).
+- **Build rule** (Settings, Git, Ignored Build Step): only the branches that should
+  build do. Until Lagos goes live it is `[ "$VERCEL_GIT_COMMIT_REF" != "main" ]`, so
+  only `main` builds. At go-live add `prod`:
+  `[ "$VERCEL_GIT_COMMIT_REF" != "main" ] && [ "$VERCEL_GIT_COMMIT_REF" != "prod" ]`.
+- **Going live** (needs the production AWS key and `SETUP_TOKEN` set as Production
+  variables first): widen the build rule, add `lagos.`, `www.` and the bare
+  `surveyorgeneral.org` (a 307 redirect to `www`) to the project with no branch, then
+  promote `main` into `prod`. Until then those three addresses answer 404.
+- **Never** use "Promote to Production" on a build from `main`, and never run
+  `vercel deploy --prod` from `main`: either would put a staging build, with staging
+  data, behind the production addresses. Production is the `prod` branch only.
 
 **A staging Surfboard behind Vercel's sign-in wall.** Vercel answers any request without
 a Vercel login with a redirect to its sign-in page, so OSSG's calls never reach
