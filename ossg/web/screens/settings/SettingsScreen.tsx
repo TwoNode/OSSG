@@ -200,7 +200,10 @@ export default function SettingsScreen() {
             {(value, set) => <CommentsEditor value={value} onChange={set} />}
           </SettingPanel>
 
-          <SettingPanel {...panel("signing.placement")}>
+          <SettingPanel
+            {...panel("signing.placement")}
+            description="The name, designation, state and date are written under the signature box. Leave room for four lines below it."
+          >
             {(value, set) => (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-2">

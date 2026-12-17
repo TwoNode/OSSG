@@ -1,29 +1,24 @@
 /**
- * The public front page, `/`: what the Office does, its four services, and the way
- * in. No sign-in, no data, nothing to fetch, so it is rendered once and served as is.
- * The look is the sign-in page's (the seal, the Office's greens); the layout is its
- * own. The wording is only what the platform really does (ossg/docs/platform.md).
+ * The public front page, `/`: the Office's four services as four cards around its
+ * seal, and nothing else. A card goes straight to its sign-in: the three services
+ * that run on this platform to the officers' sign-in page, Certificate of Deposit to
+ * the sign-in of the MDA screens, which it still uses (ossg/docs/platform.md). No
+ * data, nothing to fetch, so it is rendered once and served as is. The look is the
+ * sign-in page's (the seal, the Office's greens).
  */
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  ExternalLink,
   FileBadge,
   Landmark,
-  QrCode,
   Ruler,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
 import { OSSG_CONFIG } from "@/ossg/domain/config";
-import {
-  OSSG_ROLE_LABELS,
-  OSSG_SERVICES,
-  type OssgRoleName,
-} from "@/ossg/domain/roles";
-import { surfboardPageUrl } from "@/ossg/host/surfboardClient";
+import { OSSG_SERVICES } from "@/ossg/domain/roles";
 
 export const metadata: Metadata = {
   title: "OSSG: Office of the State Surveyor-General, Lagos State",
@@ -37,432 +32,217 @@ const { colors } = OSSG_CONFIG;
 
 type ServiceId = (typeof OSSG_SERVICES)[number]["id"];
 
-/** The words of each service. The two addresses come from the environment, so this is read when the page is made. */
-const copyOf = (): Record<
+/**
+ * What each card says, where it sits around the seal on a wide screen (two on the
+ * left, two on the right), and which side its connecting line leaves from. The class
+ * names are written out in full so Tailwind finds them.
+ */
+const CARDS: Record<
   ServiceId,
   {
     icon: LucideIcon;
     text: string;
-    link?: { href: string | null; label: string };
+    place: string;
+    side: "left" | "right";
+    delay: string;
   }
-> => ({
+> = {
   clearance: {
     icon: Ruler,
-    text: "A surveyor applies online. A Charting Officer and a Clearance Officer review the plans on a map, and the official pillar and plan numbers are issued.",
-    link: {
-      href: surfboardPageUrl("/surfboard/dashboard/clearance"),
-      label: "Surveyors: apply online",
-    },
+    text: "Review plans on the map and issue the official pillar and plan numbers.",
+    place: "lg:col-start-1 lg:row-start-1",
+    side: "left",
+    delay: "0.1s",
   },
   "certificate-of-deposit": {
     icon: FileBadge,
-    text: "Handled in the MDA screens, which keep their own sign-in and open in a new tab.",
-    link: {
-      href: process.env.NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL || null,
-      label: "Open Certificate of Deposit",
-    },
+    text: "Handled in its own screens, with their own sign-in.",
+    place: "lg:col-start-1 lg:row-start-2",
+    side: "left",
+    delay: "0.2s",
   },
   regularization: {
     icon: Landmark,
-    text: "The Zonal Officer of the area prepares a plan, the Examination Officer checks it and the Surveyor General signs it. The signed plan carries a QR code that anyone can scan.",
+    text: "Prepare, examine and sign Regularization plans.",
+    place: "lg:col-start-3 lg:row-start-1",
+    side: "right",
+    delay: "0.3s",
   },
   revocation: {
     icon: Undo2,
-    text: "A plan prepared in the Office goes from Revocation Officer 1 to Officer 2 and the Director Cadastral, then to the Surveyor General to sign.",
+    text: "Prepare and sign Revocation plans.",
+    place: "lg:col-start-3 lg:row-start-2",
+    side: "right",
+    delay: "0.4s",
   },
-});
+};
 
-const rolesText = (roles: readonly OssgRoleName[]) =>
-  roles.map((r) => OSSG_ROLE_LABELS[r]).join(" · ");
+/** Certificate of Deposit has not moved to this platform: its card opens the MDA sign-in. */
+const certificateOfDepositUrl = () =>
+  process.env.NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL || null;
 
-const button =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-5 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-950";
+/** Only motion, and none of it for someone who asked their device for less. */
+const MOTION = `
+@keyframes ossg-turn { to { transform: rotate(360deg); } }
+@keyframes ossg-turn-back { to { transform: rotate(-360deg); } }
+@keyframes ossg-breathe { 0%, 100% { transform: scale(0.94); opacity: 0.55; } 50% { transform: scale(1.06); opacity: 1; } }
+@keyframes ossg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes ossg-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ossg-flow-left { to { background-position: -12px 0; } }
+@keyframes ossg-flow-right { to { background-position: 12px 0; } }
+.ossg-ring-a { animation: ossg-turn 48s linear infinite; }
+.ossg-ring-b { animation: ossg-turn-back 70s linear infinite; }
+.ossg-glow { animation: ossg-breathe 4.5s ease-in-out infinite; }
+.ossg-seal { animation: ossg-float 6s ease-in-out infinite; }
+.ossg-card { animation: ossg-rise 0.7s ease-out both; }
+.ossg-line-left, .ossg-line-right {
+  background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.6) 0 6px, transparent 6px 12px);
+  background-size: 12px 1px;
+}
+.ossg-line-left { animation: ossg-flow-left 1.4s linear infinite; }
+.ossg-line-right { animation: ossg-flow-right 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ossg-ring-a, .ossg-ring-b, .ossg-glow, .ossg-seal, .ossg-card, .ossg-line-left, .ossg-line-right { animation: none; }
+}
+`;
 
-/** A white button on the green, its words in the Office's green. */
-const onGreen = `${button} bg-white hover:bg-emerald-50`;
-const greenInk = { color: colors.green };
-
-function Seal({ size }: { size: number }) {
+function Seal() {
   return (
-    <span
-      className="inline-flex shrink-0 overflow-hidden rounded-full bg-white shadow-md ring-1 ring-black/5"
-      style={{ width: size, height: size }}
-    >
+    <span className="ossg-seal inline-flex h-40 w-40 shrink-0 overflow-hidden rounded-full bg-white shadow-2xl ring-4 ring-white/30 sm:h-48 sm:w-48">
       <Image
         src={OSSG_CONFIG.logoPath}
         alt="Seal of the Office of the State Surveyor-General"
-        width={size * 2}
-        height={size * 2}
+        width={384}
+        height={384}
         className="h-full w-full object-cover"
-        priority={size > 48}
+        priority
       />
     </span>
   );
 }
 
-/** A survey plan: a plot, its four pillars, the bearings between them and a north arrow. */
-function PlanDrawing() {
+/** The seal at the centre, with slow rings and a light that breathes behind it. */
+function Centre() {
   return (
-    <svg
-      viewBox="0 0 480 400"
-      aria-hidden="true"
-      className="h-auto w-full"
-      fill="none"
-    >
-      <defs>
-        <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-          <path d="M24 0H0V24" stroke="white" strokeOpacity="0.08" />
-        </pattern>
-      </defs>
-      <rect width="480" height="400" fill="url(#grid)" />
-      {/* the neighbours, and the road */}
-      <path
-        d="M20 120 L120 100 L132 190 L36 214 Z"
-        stroke="white"
-        strokeOpacity="0.3"
-        strokeDasharray="5 6"
-      />
-      <path
-        d="M340 78 L452 96 L440 196 L330 176 Z"
-        stroke="white"
-        strokeOpacity="0.3"
-        strokeDasharray="5 6"
-      />
-      <path d="M0 338 H480" stroke="white" strokeOpacity="0.35" />
-      <path d="M0 372 H480" stroke="white" strokeOpacity="0.35" />
-      <path
-        d="M0 355 H480"
-        stroke="white"
-        strokeOpacity="0.25"
-        strokeDasharray="14 10"
-      />
-      <text
-        x="24"
-        y="333"
-        fill="white"
-        fillOpacity="0.55"
-        fontSize="11"
-        letterSpacing="3"
+    <div className="relative mx-auto flex h-72 w-72 items-center justify-center sm:col-span-2 sm:h-96 sm:w-96 lg:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <span
+        aria-hidden="true"
+        className="ossg-ring-a absolute inset-0 rounded-full border border-dashed border-white/30"
       >
-        ROAD
-      </text>
-      {/* the plot */}
-      <path
-        d="M158 118 L330 98 L352 256 L178 288 Z"
-        fill="white"
-        fillOpacity="0.1"
-        stroke="white"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-      {/* the pillars */}
-      {[
-        [158, 118, "P1", -34, -10],
-        [330, 98, "P2", 14, -10],
-        [352, 256, "P3", 14, 22],
-        [178, 288, "P4", -34, 24],
-      ].map(([x, y, name, dx, dy]) => (
-        <g key={String(name)}>
-          <rect
-            x={Number(x) - 6}
-            y={Number(y) - 6}
-            width="12"
-            height="12"
-            fill={colors.green}
-            stroke="white"
-            strokeWidth="2.5"
-            transform={`rotate(45 ${x} ${y})`}
-          />
-          <text
-            x={Number(x) + Number(dx)}
-            y={Number(y) + Number(dy)}
-            fill="white"
-            fontSize="13"
-            fontWeight="700"
-          >
-            {name}
-          </text>
-        </g>
-      ))}
-      {/* the bearings and distances */}
-      <g fill="white" fillOpacity="0.8" fontSize="10.5">
-        <text x="218" y="96" transform="rotate(-6 218 96)">
-          N 84° E · 31.2 m
-        </text>
-        <text x="348" y="188" transform="rotate(82 348 188)">
-          S 8° E · 28.6 m
-        </text>
-        <text x="214" y="302" transform="rotate(-10 214 302)">
-          S 80° W · 30.9 m
-        </text>
-        <text x="132" y="206" transform="rotate(-84 132 206)">
-          N 10° W · 29.1 m
-        </text>
-      </g>
-      <text
-        x="262"
-        y="196"
-        textAnchor="middle"
-        fill="white"
-        fillOpacity="0.85"
-        fontSize="13"
-        fontWeight="600"
+        <span className="absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_14px_3px_rgba(255,255,255,0.7)]" />
+      </span>
+      <span
+        aria-hidden="true"
+        className="ossg-ring-b absolute inset-7 rounded-full border border-white/15 sm:inset-9"
       >
-        PLOT
-      </text>
-      {/* north */}
-      <g transform="translate(426 40)">
-        <circle r="22" stroke="white" strokeOpacity="0.5" />
-        <path d="M0 -16 L7 8 L0 3 L-7 8 Z" fill="white" />
-        <text
-          y="-26"
-          textAnchor="middle"
-          fill="white"
-          fontSize="11"
-          fontWeight="700"
-        >
-          N
-        </text>
-      </g>
-      {/* the title block */}
-      <g transform="translate(24 24)">
-        <text fill="white" fontSize="12" fontWeight="700" letterSpacing="2">
-          SURVEY PLAN
-        </text>
-        <text y="16" fill="white" fillOpacity="0.65" fontSize="10.5">
-          Lagos State · Scale 1 : 500
-        </text>
-      </g>
-    </svg>
+        <span className="absolute bottom-0 left-1/2 h-2 w-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-emerald-200" />
+      </span>
+      <span
+        aria-hidden="true"
+        className="ossg-glow absolute inset-12 rounded-full bg-white/15 blur-xl sm:inset-14"
+      />
+      <Seal />
+    </div>
   );
 }
 
+const cardClass =
+  "ossg-card group relative flex items-center gap-4 lg:self-center rounded-2xl border border-white/20 bg-white/10 p-5 text-left text-white shadow-lg backdrop-blur-sm transition duration-200";
+const cardLive =
+  " hover:-translate-y-0.5 hover:border-white/50 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-950";
+
 export default function LandingScreen() {
-  const signIn = OSSG_CONFIG.loginPath;
-  const copy = copyOf();
+  const certificateOfDeposit = certificateOfDepositUrl();
   return (
-    <div className="min-h-dvh bg-white text-gray-900">
-      {/* The top of the page and the first thing it says. */}
+    <main
+      className="relative flex min-h-dvh items-center overflow-hidden"
+      style={{
+        background: `linear-gradient(135deg, ${colors.deep} 0%, ${colors.dark} 45%, ${colors.green} 100%)`,
+      }}
+    >
+      <style>{MOTION}</style>
       <div
-        className="relative overflow-hidden text-white"
+        aria-hidden="true"
+        className="absolute inset-0"
         style={{
-          background: `linear-gradient(135deg, ${colors.deep} 0%, ${colors.dark} 45%, ${colors.green} 100%)`,
+          backgroundImage:
+            "radial-gradient(rgba(255,255,255,0.13) 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
         }}
-      >
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(rgba(255,255,255,0.13) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
-        />
-        <header className="relative mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-3">
-            <Seal size={44} />
-            <span className="leading-tight">
-              <span className="block text-sm font-bold sm:text-base">
-                {OSSG_CONFIG.officeName}
+      />
+      <h1 className="sr-only">
+        {OSSG_CONFIG.officeName}, {OSSG_CONFIG.homeState} State
+      </h1>
+      <div className="relative mx-auto grid w-full max-w-6xl gap-4 px-5 py-10 sm:grid-cols-2 sm:px-8 lg:grid-cols-[1fr_auto_1fr] lg:gap-x-10 lg:gap-y-6">
+        <Centre />
+        {OSSG_SERVICES.map((service) => {
+          const { icon: Icon, text, place, side, delay } = CARDS[service.id];
+          const body = (
+            <>
+              {/* The line from the card toward the seal, on a wide screen only. */}
+              <span
+                aria-hidden="true"
+                className={`ossg-line-${side} absolute top-1/2 hidden h-px w-10 lg:block ${
+                  side === "left" ? "left-full" : "right-full"
+                }`}
+              />
+              <span
+                className="rounded-xl bg-white p-3"
+                style={{ color: colors.green }}
+              >
+                <Icon className="h-6 w-6" aria-hidden="true" />
               </span>
-              <span className="block text-xs text-white/70">
-                {OSSG_CONFIG.homeState} State
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-bold leading-tight">
+                  {service.title}
+                </span>
+                <span className="mt-1 block text-sm leading-snug text-white/80">
+                  {text}
+                </span>
               </span>
-            </span>
-          </Link>
-          <nav aria-label="Page" className="flex items-center gap-2 sm:gap-6">
-            <a
-              href="#services"
-              className="hidden text-sm font-medium text-white/85 hover:text-white sm:inline"
-            >
-              Services
-            </a>
-            <a
-              href="#verify"
-              className="hidden text-sm font-medium text-white/85 hover:text-white sm:inline"
-            >
-              Check a plan
-            </a>
-            <Link href={signIn} className={`${onGreen} !py-2`} style={greenInk}>
-              Officer sign in
-            </Link>
-          </nav>
-        </header>
-
-        <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-10 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:pb-24 lg:pt-16">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-200">
-              {OSSG_CONFIG.name} Digital Operations
-            </p>
-            <h1 className="mt-4 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              Survey services for {OSSG_CONFIG.homeState} State, in one place.
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
-              The Office of the State Surveyor-General handles Clearance,
-              Certificates of Deposit, Regularization and Revocation on one
-              platform. Officers sign in to work their plans.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href={signIn} className={onGreen} style={greenInk}>
-                Officer sign in
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+            </>
+          );
+          const arrow = (
+            <ArrowRight
+              className="h-5 w-5 shrink-0 text-white/70 transition group-hover:translate-x-1 group-hover:text-white"
+              aria-hidden="true"
+            />
+          );
+          const style = { animationDelay: delay };
+          if (service.id === "certificate-of-deposit") {
+            return certificateOfDeposit ? (
               <a
-                href="#services"
-                className={`${button} border border-white/40 text-white hover:bg-white/10`}
+                key={service.id}
+                href={certificateOfDeposit}
+                className={`${cardClass}${cardLive} ${place}`}
+                style={style}
               >
-                See the four services
+                {body}
+                {arrow}
               </a>
-            </div>
-          </div>
-          <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 shadow-2xl backdrop-blur-sm sm:p-6">
-            <PlanDrawing />
-          </div>
-        </section>
-      </div>
-
-      <main>
-        <section
-          id="services"
-          aria-labelledby="services-title"
-          className="bg-stone-50 py-16 sm:py-20"
-        >
-          <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <h2
-              id="services-title"
-              className="text-3xl font-bold tracking-tight sm:text-4xl"
-            >
-              The Office&apos;s four services
-            </h2>
-            <p className="mt-3 max-w-2xl text-gray-600">
-              Each service has its own officers and its own steps. Officers see
-              the services their role opens when they sign in.
-            </p>
-            <ol className="mt-10 grid gap-5 sm:grid-cols-2">
-              {OSSG_SERVICES.map((service, index) => {
-                const { icon: Icon, text, link } = copy[service.id];
-                return (
-                  <li
-                    key={service.id}
-                    className="flex flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between">
-                      <span
-                        className="rounded-xl p-3 text-white"
-                        style={{ background: colors.green }}
-                      >
-                        <Icon className="h-6 w-6" aria-hidden="true" />
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="text-sm font-semibold tabular-nums text-gray-400"
-                      >
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                    </div>
-                    <h3 className="mt-5 text-xl font-bold tracking-tight">
-                      {service.title}
-                    </h3>
-                    <p className="mt-2 leading-relaxed text-gray-600">{text}</p>
-                    <p className="mt-4 border-t border-gray-100 pt-4 text-sm text-gray-500">
-                      <span className="font-semibold text-gray-700">
-                        Worked by{" "}
-                      </span>
-                      {service.id === "certificate-of-deposit"
-                        ? "any officer of the Office"
-                        : rolesText(service.roles)}
-                    </p>
-                    {link?.href && (
-                      <a
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline"
-                        style={{ color: colors.green }}
-                      >
-                        {link.label}
-                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                        <span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </section>
-
-        <section
-          id="verify"
-          aria-labelledby="verify-title"
-          className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20"
-        >
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-            <span
-              className="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-white"
-              style={{ background: colors.green }}
-            >
-              <QrCode className="h-8 w-8" aria-hidden="true" />
-            </span>
-            <div>
-              <h2
-                id="verify-title"
-                className="text-2xl font-bold tracking-tight sm:text-3xl"
+            ) : (
+              <div
+                key={service.id}
+                className={`${cardClass} opacity-70 ${place}`}
+                style={style}
               >
-                Check a signed plan
-              </h2>
-              <p className="mt-2 max-w-3xl leading-relaxed text-gray-600">
-                Every plan the Surveyor General signs carries a QR code. Scan it
-                with a phone to see the plan number, the name on the plan, the
-                area, the date it was signed and the Surveyor General&apos;s
-                name, and compare them with the paper in your hand.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="in-title"
-          className="px-5 pb-16 sm:px-8 sm:pb-20"
-        >
-          <div
-            className="mx-auto max-w-6xl rounded-3xl px-6 py-12 text-center text-white sm:px-12"
-            style={{
-              background: `linear-gradient(135deg, ${colors.deep} 0%, ${colors.green} 100%)`,
-            }}
-          >
-            <h2
-              id="in-title"
-              className="text-3xl font-bold tracking-tight sm:text-4xl"
+                {body}
+              </div>
+            );
+          }
+          return (
+            <Link
+              key={service.id}
+              href={OSSG_CONFIG.loginPath}
+              className={`${cardClass}${cardLive} ${place}`}
+              style={style}
             >
-              Officers, sign in to your services
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-white/80">
-              Sign in with the email address the Office registered for you.
-              Surveyors apply for Clearance through their own account.
-            </p>
-            <Link href={signIn} className={`${onGreen} mt-7`} style={greenInk}>
-              Officer sign in
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {body}
+              {arrow}
             </Link>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-gray-200">
-        <div className="mx-auto flex max-w-6xl flex-col items-start gap-3 px-5 py-8 text-sm text-gray-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <span className="flex items-center gap-3">
-            <Seal size={32} />
-            {OSSG_CONFIG.officeName}, {OSSG_CONFIG.homeState} State
-          </span>
-          <Link
-            href={signIn}
-            className="font-medium text-gray-700 hover:underline"
-          >
-            Officer sign in
-          </Link>
-        </div>
-      </footer>
-    </div>
+          );
+        })}
+      </div>
+    </main>
   );
 }

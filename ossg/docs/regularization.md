@@ -69,10 +69,18 @@ for the plan number and every pillar number. Tolerances are a setting.
   changed.
 - The Super Admin adds the signature (Signatures page): image, name, designation
   and the day it takes effect. It is never changed: a newer one replaces it.
-- The drawing's one page is drawn at 300 DPI, the signature and a QR code are
-  drawn onto it at the positions in Settings, and that picture is the signed PDF.
+- The drawing's one page is drawn at 300 DPI, the signature, a QR code and the
+  writing under the signature are drawn onto it at the positions in Settings, and
+  that picture is the signed PDF.
+- Under the signature, four lines: the name, the designation, the state ("Lagos
+  State") and the date written as "December 11, 2026" (by the clock in Lagos). The
+  lines share one left edge and the block sits in the middle of the signature's
+  box. The size follows the box and is reduced so the longest line fits its width
+  and the last line ends above the foot of the sheet; the writing is plain (Liberation
+  Sans), the name in bold.
 - Recorded with it: the name and designation that day, the time, and the SHA-256
-  of the signature image, the source drawing and the signed file.
+  of the signature image, the source drawing and the signed file. The date printed
+  and the time recorded are the same moment.
 - The Examination Officer and the Surveyor General download it.
 
 ## The public page
@@ -119,8 +127,9 @@ Change any of these by saying so.
 - The viewer draws the newest 2,000 plans.
 - A drawing of more than one page cannot be signed.
 - A very large sheet is drawn coarser than 300 DPI (60 million pixels at most).
-- The name and designation are recorded but not written on the page: the
-  signature image and the QR code are all that is added.
+- The writing under the signature needs room below the signature box. If the box is
+  low on the sheet the writing is made smaller; if it is at the very foot it moves up
+  over the box. Set the box with room under it.
 
 ## Built in five pieces
 

@@ -5,6 +5,7 @@
  *   OSSG_TEST_DATABASE_URL=postgresql://... npx vitest run --project integration ossg
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { signedDateText } from "@/ossg/domain/signing";
 
 const url = process.env.OSSG_TEST_DATABASE_URL;
 if (url) {
@@ -586,6 +587,41 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect((await cases.getCase(general, id)).signNeedsPassword).toBe(false);
     await signing.signPlan(general, id, { version: on.version });
     expect((await cases.getCase(general, id)).stage).toBe("SIGNED");
+  });
+
+  it("writes the name, designation, state and date under the signature", async () => {
+    const { id, general } = await atSigning();
+    await addSignature(general.id);
+    await sign(general, id, await version(id));
+    const signed = await prisma.ossgSignedDocument.findUniqueOrThrow({
+      where: { caseId: id },
+    });
+    // The one moment is on the record: the printed date is read from it.
+    expect(signedDateText(signed.signedAt)).toMatch(
+      /^[A-Z][a-z]+ \d{1,2}, \d{4}$/
+    );
+
+    // Dark marks in the strip below the signature box (72-95% across, from 91% down),
+    // and in the same strip on the other side of the page, where nothing is written.
+    const { renderOnlyPage } = await import("@/ossg/host/pdfRender");
+    const page = await renderOnlyPage(files.get(signed.key)!, () => 1);
+    if (!("canvas" in page)) throw new Error("expected one page");
+    const { width, height } = page.canvas;
+    const dark = (fromPct: number) => {
+      const { data } = page.canvas
+        .getContext("2d")
+        .getImageData(
+          Math.round((fromPct / 100) * width),
+          Math.round(0.91 * height),
+          Math.round(0.23 * width),
+          Math.round(0.09 * height)
+        );
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 110) count++;
+      return count;
+    };
+    expect(dark(72)).toBeGreaterThan(150);
+    expect(dark(5)).toBeLessThan(dark(72) / 5);
   });
 
   it("signs once, with a password and a signature, and then nothing changes", async () => {

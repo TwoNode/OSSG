@@ -70,6 +70,102 @@ export function placeOnPage(
   };
 }
 
+/** The box the signature sits in, in pixels of a page of this size. */
+export function signatureRegion(
+  page: { width: number; height: number },
+  placement: Placement
+): Box {
+  const { x1, x2, y1, y2 } = placement.signature;
+  return {
+    x: (x1 / 100) * page.width,
+    y: (y1 / 100) * page.height,
+    width: ((x2 - x1) / 100) * page.width,
+    height: ((y2 - y1) / 100) * page.height,
+  };
+}
+
+/** The date as a signed plan prints it, "December 11, 2026", by the clock in Lagos. */
+export function signedDateText(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  }).format(date);
+}
+
+/** What is printed under the signature, one line each, in this order. */
+export function signatureLines(signed: {
+  name: string;
+  designation: string;
+  /** The state as a line reads it, e.g. "Lagos State". */
+  state: string;
+  signedAt: Date;
+}): string[] {
+  return [
+    signed.name.trim(),
+    signed.designation.trim(),
+    signed.state.trim(),
+    signedDateText(signed.signedAt),
+  ].filter((line) => line !== "");
+}
+
+export type SignatureTextLine = { text: string; y: number; bold: boolean };
+
+/**
+ * Where the lines under the signature go. They share one left edge and the block
+ * sits in the middle of the signature's box; none is stretched. The size follows the
+ * box (so a large sheet gets larger writing), and is reduced until the longest line
+ * fits the box's width and the last line ends a little above the foot of the sheet,
+ * so the writing never runs off the page or climbs over the signature. Only when the
+ * box is so low that this would leave nothing readable is the block moved up.
+ * `measure` is the width of a line at a size, in pixels.
+ */
+export function placeSignatureText(
+  page: { width: number; height: number },
+  region: Box,
+  lines: string[],
+  measure: (text: string, fontPx: number, bold: boolean) => number
+): { x: number; fontPx: number; lines: SignatureTextLine[] } {
+  const isBold = (index: number) => index === 0;
+  const widest = (fontPx: number) =>
+    Math.max(
+      0,
+      ...lines.map((text, index) => measure(text, fontPx, isBold(index)))
+    );
+  const LINE = 1.3;
+  const GAP = 0.15;
+  const margin = page.height * 0.03;
+  const smallest = Math.max(1, page.height * 0.006);
+
+  let fontPx = Math.max(1, region.height * 0.22);
+  const natural = widest(fontPx);
+  if (natural > region.width) fontPx = (fontPx * region.width) / natural;
+  // What is left below the box, after the margin, decides the size too.
+  const below = page.height - margin - (region.y + region.height);
+  fontPx = Math.max(
+    smallest,
+    Math.min(fontPx, below / (GAP + lines.length * LINE))
+  );
+
+  const step = fontPx * LINE;
+  const height = lines.length * step;
+  const x = region.x + (region.width - widest(fontPx)) / 2;
+  let top = region.y + region.height + fontPx * GAP;
+  if (top + height > page.height - margin) {
+    top = Math.max(0, page.height - margin - height);
+  }
+  return {
+    x,
+    fontPx,
+    lines: lines.map((text, index) => ({
+      text,
+      y: top + index * step,
+      bold: isBold(index),
+    })),
+  };
+}
+
 export type SignatureView = {
   id: string;
   officerId: string;
