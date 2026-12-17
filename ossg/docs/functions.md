@@ -2,30 +2,31 @@
 
 ## `domain/` (no database, safe in the browser)
 
-| File                    | Exports                                                                                                                 | Does                                               |
-| :---------------------- | :---------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
-| `config.ts`             | `OSSG_CONFIG`                                                                                                           | Paths, name, logo, colours, home state             |
-| `roles.ts`              | `OSSG_ROLES`, `OSSG_ROLE_LABELS`, `AREA_ROLES`, `OSSG_SERVICES`                                                         | Roles and which service each opens                 |
-| `fees.ts`               | `billableArea`, `feeForArea`, `findBandProblem`, `parseFeeCsv`                                                          | Fee for an area; checks and reads a fee table      |
-| `areas.ts`              | `areasFromRows`, `areaPath`, `AREA_LEVELS`                                                                              | Builds the area tree from boundary rows            |
-| `settings.ts`           | `OSSG_SETTINGS`, `isOssgSettingKey`                                                                                     | Each setting's rules and starting value            |
-| `officers.ts`           | types `OfficerView`, `Me`                                                                                               | Shapes the screens receive                         |
-| `numbering.ts`          | `pillarLabel`, `planNumberText`, `SERIES_OF_FORMAT`                                                                     | How pillar and plan numbers are written            |
-| `matching.ts`           | `matchCorners`, `withinTolerance`, `openRing`                                                                           | Which corners are already numbered                 |
-| `register.ts`           | types `RegisterSummary`, `PillarRow`, `PlanNumberRow`                                                                   | Shapes the Register screen receives                |
-| `geometry.ts`           | `parseCoordinates`, `ringProblems`, `ringArea`                                                                          | Reads and checks a parcel                          |
-| `cases.ts`              | stages, `responsibleOfficer`, view types                                                                                | Who may act on a plan                              |
-| `documents.ts`          | `DOCUMENT_RULES`, `RECEIPT_RULE`, `ruleProblem`, `ruleMatches`                                                          | Which files are taken                              |
-| `verification.ts`       | `hasReadableText`, `missingNumbers`                                                                                     | Reading a drawing's numbers                        |
-| `clearance.ts`          | `mayClearDirectly`, `missingForApproval`, view types                                                                    | The direct Clearance's rules                       |
-| `linkBack.ts`           | `normalizePlanNumber`, `surconKey`, `notLinked`, `LINK_MESSAGES`                                                        | Rules and messages of link-back                    |
-| `surfboardClearance.ts` | `planProblems`, `layoutProblems`, `applicationFees`, `topUpDue`, `approvalRefusal`, `lockRefuses`, `submissionBlockers` | Rules of a Clearance applied for through Surfboard |
-| `shapeCheck.ts`         | `polygonVertices`, `shapeProblem`, `pillarCoordinates`                                                                  | Checks coordinates against a plan's shape          |
-| `applicationViews.ts`   | view types, `applicationStage`                                                                                          | What the application screens receive               |
-| `revocation.ts`         | `parsePillarTable`, `pillarFlags`, `labelKey`                                                                           | Revocation’s offline pillar table                  |
-| `signing.ts`            | `placeOnPage`, `renderScale`, `imageKind`                                                                               | Where the code and signature go                    |
-| `imagePdf.ts`           | `jpegPdf`                                                                                                               | A one-page PDF of a picture                        |
-| `notifications.ts`      | `accessMessages`, `areaMessages`, `settingMessage`                                                                      | Who is told what, in which words                   |
+| File                    | Exports                                                                                                                 | Does                                                |
+| :---------------------- | :---------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------- |
+| `config.ts`             | `OSSG_CONFIG`                                                                                                           | Paths, name, logo, colours, home state              |
+| `setup.ts`              | `setupSchema`, `MIN_SETUP_TOKEN_LENGTH`, `MIN_PASSWORD_LENGTH`, types `SetupInput`, `SetupStatus`                       | What the first-run setup page sends and may be told |
+| `roles.ts`              | `OSSG_ROLES`, `OSSG_ROLE_LABELS`, `AREA_ROLES`, `OSSG_SERVICES`                                                         | Roles and which service each opens                  |
+| `fees.ts`               | `billableArea`, `feeForArea`, `findBandProblem`, `parseFeeCsv`                                                          | Fee for an area; checks and reads a fee table       |
+| `areas.ts`              | `areasFromRows`, `areaPath`, `AREA_LEVELS`                                                                              | Builds the area tree from boundary rows             |
+| `settings.ts`           | `OSSG_SETTINGS`, `isOssgSettingKey`                                                                                     | Each setting's rules and starting value             |
+| `officers.ts`           | types `OfficerView`, `Me`                                                                                               | Shapes the screens receive                          |
+| `numbering.ts`          | `pillarLabel`, `planNumberText`, `SERIES_OF_FORMAT`                                                                     | How pillar and plan numbers are written             |
+| `matching.ts`           | `matchCorners`, `withinTolerance`, `openRing`                                                                           | Which corners are already numbered                  |
+| `register.ts`           | types `RegisterSummary`, `PillarRow`, `PlanNumberRow`                                                                   | Shapes the Register screen receives                 |
+| `geometry.ts`           | `parseCoordinates`, `ringProblems`, `ringArea`                                                                          | Reads and checks a parcel                           |
+| `cases.ts`              | stages, `responsibleOfficer`, view types                                                                                | Who may act on a plan                               |
+| `documents.ts`          | `DOCUMENT_RULES`, `RECEIPT_RULE`, `ruleProblem`, `ruleMatches`                                                          | Which files are taken                               |
+| `verification.ts`       | `hasReadableText`, `missingNumbers`                                                                                     | Reading a drawing's numbers                         |
+| `clearance.ts`          | `mayClearDirectly`, `missingForApproval`, view types                                                                    | The direct Clearance's rules                        |
+| `linkBack.ts`           | `normalizePlanNumber`, `surconKey`, `notLinked`, `LINK_MESSAGES`                                                        | Rules and messages of link-back                     |
+| `surfboardClearance.ts` | `planProblems`, `layoutProblems`, `applicationFees`, `topUpDue`, `approvalRefusal`, `lockRefuses`, `submissionBlockers` | Rules of a Clearance applied for through Surfboard  |
+| `shapeCheck.ts`         | `polygonVertices`, `shapeProblem`, `pillarCoordinates`                                                                  | Checks coordinates against a plan's shape           |
+| `applicationViews.ts`   | view types, `applicationStage`                                                                                          | What the application screens receive                |
+| `revocation.ts`         | `parsePillarTable`, `pillarFlags`, `labelKey`                                                                           | Revocation’s offline pillar table                   |
+| `signing.ts`            | `placeOnPage`, `renderScale`, `imageKind`                                                                               | Where the code and signature go                     |
+| `imagePdf.ts`           | `jpegPdf`                                                                                                               | A one-page PDF of a picture                         |
+| `notifications.ts`      | `accessMessages`, `areaMessages`, `settingMessage`                                                                      | Who is told what, in which words                    |
 
 ## `server/`
 
@@ -34,6 +35,9 @@
 | `withOssg.ts`                      | `withOssg`, `ok`, `OssgActor`                                                                                       | Session, active officer, permission, same-origin |
 | `accountStore.ts`                  | `ossgAccounts`                                                                                                      | Officer records for the host's sign-in           |
 | `invites.ts`                       | `createSetPasswordLink`                                                                                             | Single-use 72-hour link                          |
+| `setupToken.ts`                    | `configuredSetupToken`, `isSetupToken`                                                                              | Reads SETUP_TOKEN; compares a guess              |
+| `services/setupService.ts`         | `setupIsOpen`, `createFirstSuperAdmin`                                                                              | The first Super Admin, once                      |
+| `api/setup.ts`                     | `GET`, `POST`                                                                                                       | The setup page's calls (no sign-in; token)       |
 | `inviteEmail.ts`                   | `sendInviteEmail`                                                                                                   | The new-officer email                            |
 | `services/officerService.ts`       | `listOfficers`, `createOfficer`, `updateOfficer`, `setOfficerAreas`, `resendInvite`                                 | Officers, roles, areas                           |
 | `services/areaService.ts`          | `syncAreas`, `listAreas`, `setAbbreviation`                                                                         | Areas and abbreviations                          |

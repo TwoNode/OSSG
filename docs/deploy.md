@@ -1,0 +1,156 @@
+# Putting OSSG live
+
+Do staging first, then production, with **separate** databases, buckets and
+secrets for each. Pair OSSG staging with Surfboard staging, and OSSG production
+with Surfboard production.
+
+The steps below were walked end to end on one machine on 2026-12-16 (both
+products, made-up data, stand-ins for mail, storage, receipts and Google
+imagery). What a local run cannot prove is listed under
+[Before real applications](#before-real-applications).
+
+## 1. What you need
+
+- Node 24, pnpm.
+- PostgreSQL with the **PostGIS** extension (the migration creates it, so the
+  database user must be allowed to).
+- A private S3 bucket of its own.
+- A mailbox (Zoho) or a ZeptoMail token.
+- An HTTPS address for OSSG.
+- A host that runs Next.js. On Vercel, the Hobby plan will not deploy a private
+  organisation repository: it needs a paid plan or a short public window.
+
+## 2. Variables
+
+Every name is in [`.env.example`](../.env.example).
+
+| Variable                                                                      | Note                                                                                             |
+| :---------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                | Use a pooled connection if the host is serverless.                                               |
+| `JWT_SECRET`                                                                  | Long and random.                                                                                 |
+| `SETUP_TOKEN`                                                                 | At least 32 random characters. Opens `/ossg/setup`, for the first Super Admin only (step 4).     |
+| `BASE_URL`                                                                    | OSSG's own address, no trailing slash. Officers' password links are built from it.               |
+| `EMAIL_USER`, `EMAIL_PASS`                                                    | Or `ZEPTOMAIL_TOKEN` with `ZEPTOMAIL_FROM`.                                                      |
+| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` | A key limited to reading, writing and deleting `ossg/*` in that bucket.                          |
+| `SURFBOARD_API_URL`                                                           | Surfboard's public address. OSSG calls its API there, and emails to surveyors link to its pages. |
+| `SURFBOARD_LINK_SECRET`                                                       | Signs OSSG's calls to Surfboard. Same value on both sides.                                       |
+| `OSSG_PARTNER_SECRET`                                                         | Signs Surfboard's calls to OSSG. Same value on both sides, different from the one above.         |
+| `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`                                      | `<Surfboard address>/surfboard-mda/dashboard`. Read at build time.                               |
+| `OPENAI_API_KEY`                                                              | Optional. Without it Revocation officers type the values themselves.                             |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`   | Optional bot check on sign-in.                                                                   |
+
+Do not set `OSSG_S3_ENDPOINT` (developer machines only).
+
+## 3. Storage
+
+Files go straight from the browser to S3, so the bucket needs this CORS rule
+(with OSSG's real address):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://ossg.example.com"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3000
+  }
+]
+```
+
+Keep the bucket private.
+
+## 4. Database and first build
+
+```bash
+pnpm install
+DATABASE_URL=... npx prisma migrate deploy
+pnpm build
+```
+
+Run `migrate deploy` **before** deploying any code that needs a new migration.
+
+Copy the ward boundaries from Surfboard's database (the table is the same):
+
+```bash
+pg_dump --data-only --table=public.nigeria_ward_admin_boundaries "$SURFBOARD_DB_URL" \
+  | psql "$OSSG_DB_URL"
+```
+
+Create the first Super Admin on the setup page. Set `SETUP_TOKEN` (at least 32
+random characters, for example `openssl rand -hex 32`), deploy, then open
+`/ossg/setup` and enter the token, the first and last name, an email and a
+password. The account can sign in at once. The page works only while there is no
+active Super Admin; after that it says setup is closed, and `SETUP_TOKEN` can be
+removed.
+
+If the page cannot be used, or the only Super Admin is locked out, run this
+instead. It prints a password link, good for 72 hours:
+
+```bash
+DATABASE_URL=... BASE_URL=https://ossg.example.com \
+  npx tsx ossg/scripts/create-super-admin.ts you@example.com First Last
+```
+
+## 5. Set up the Office (Super Admin, in this order)
+
+1. **Areas**: load the state, then give the state, LGAs and LCDAs their abbreviations.
+2. **Officers**: add each officer and role, then assign areas. Switch on the direct
+   Clearance route only for those who should have it.
+3. **Signatures**: upload the Surveyor General's signature.
+4. **Settings**:
+   - Fees: **the figures that ship are samples.** Enter the real ones.
+   - Clearance revenue code.
+   - Pillar and plan numbering: set the **starting points** before the first number
+     is given. Numbers are never reused.
+   - Public verification address: `https://<OSSG address>/verify/`, then press
+     Confirm. It is printed in the QR code of every signed plan and cannot be
+     changed on a plan once signed, so use an address that will last.
+   - QR code and signature position: one fixed place on the page for every plan.
+     Try it on a real survey sheet, because the code covers whatever is there.
+
+The Settings screen lists what is still missing. It does not check the fees or the
+numbering starting points.
+
+## 6. Turn on the link in Surfboard
+
+Deploy OSSG first. Then deploy Surfboard with:
+
+| Variable                | Value                             |
+| :---------------------- | :-------------------------------- |
+| `OSSG_API_URL`          | OSSG's address, no trailing slash |
+| `SURFBOARD_LINK_SECRET` | the same value as in OSSG         |
+| `OSSG_PARTNER_SECRET`   | the same value as in OSSG         |
+
+Surfboard needs its migration `20261216130000_surfboard_ossg_link` (already applied
+to its staging and production databases on 2026-12-16). Until the three variables
+are set, Surfboard's Clearance pages do not exist and its plans behave as before.
+
+## 7. Check it (on staging)
+
+1. Sign in as Super Admin; Settings shows nothing missing.
+2. As a test surveyor in Surfboard: apply for Clearance, paying a real fee (Surfboard reads
+   the receipts from LASG and Remita, so made-up links are refused).
+3. As the Charting Officer, send a query; answer it in Surfboard. Open the link in
+   the email: it must open Surfboard, not OSSG.
+4. Approve as both officers. In Surfboard the plan carries the new number.
+5. Sign one Regularization plan, download it and scan the QR code with a phone.
+6. Upload a file of a few MB (this proves the CORS rule).
+
+## Before real applications
+
+- **A real LASG receipt.** The revenue code is found in it by a text match that has
+  only been tried on made-up receipts.
+- **A real survey sheet.** Both the drawing check and the QR position were tried only
+  on a text page made for the rehearsal.
+- **Google imagery** on the result sheet is shifted by a constant for Lagos
+  (`ossg/host/geo.ts`); check one known parcel.
+
+## Looking after it
+
+- `npx tsx ossg/scripts/reconcile-holds.ts` lists plans Surfboard still holds for an
+  application OSSG does not have; add `--apply` to release them. It reads
+  `DATABASE_URL`, `SURFBOARD_API_URL` and `SURFBOARD_LINK_SECRET`.
+- Surfboard waits 4 seconds for OSSG when a surveyor saves a plan that may match a
+  direct Clearance. If OSSG is slower (a cold start), the plan is still linked but
+  the surveyor sees no message.
+- The verification address must keep working for as long as signed plans exist.
