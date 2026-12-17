@@ -28,6 +28,7 @@ Every name is in [`.env.example`](../.env.example).
 | :---------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                                                                | Use a pooled connection if the host is serverless.                                               |
 | `JWT_SECRET`                                                                  | Long and random.                                                                                 |
+| `SETUP_TOKEN`                                                                 | At least 32 random characters. Opens `/ossg/setup`, for the first Super Admin only (step 4).     |
 | `BASE_URL`                                                                    | OSSG's own address, no trailing slash. Officers' password links are built from it.               |
 | `EMAIL_USER`, `EMAIL_PASS`                                                    | Or `ZEPTOMAIL_TOKEN` with `ZEPTOMAIL_FROM`.                                                      |
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` | A key limited to reading, writing and deleting `ossg/*` in that bucket.                          |
@@ -75,7 +76,15 @@ pg_dump --data-only --table=public.nigeria_ward_admin_boundaries "$SURFBOARD_DB_
   | psql "$OSSG_DB_URL"
 ```
 
-Create the first Super Admin. It prints a password link, good for 72 hours:
+Create the first Super Admin on the setup page. Set `SETUP_TOKEN` (at least 32
+random characters, for example `openssl rand -hex 32`), deploy, then open
+`/ossg/setup` and enter the token, the first and last name, an email and a
+password. The account can sign in at once. The page works only while there is no
+active Super Admin; after that it says setup is closed, and `SETUP_TOKEN` can be
+removed.
+
+If the page cannot be used, or the only Super Admin is locked out, run this
+instead. It prints a password link, good for 72 hours:
 
 ```bash
 DATABASE_URL=... BASE_URL=https://ossg.example.com \

@@ -24,7 +24,8 @@ charting).
   takes effect at once.
 - Switching an account off ends its sessions and frees its areas.
 - There is always at least one active Super Admin, and nobody can switch off or
-  demote themselves.
+  demote themselves. The first is made on `/ossg/setup`, with the `SETUP_TOKEN`
+  setting; that page works only while there is none.
 - A session lasts one day.
 
 ## Areas
