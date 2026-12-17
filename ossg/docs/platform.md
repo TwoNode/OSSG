@@ -58,7 +58,9 @@ LCDA, ward) are loaded from the boundary layer; loading again adds only what is
 new. In one role, an area belongs to one officer at a time. Assigning an LGA to
 one officer and a ward inside it to another is allowed.
 
-Abbreviations are typed in on the Areas screen and are used in plan numbers. No
+Abbreviations are typed in on the Areas screen and are used in plan numbers. The
+state and every LGA must have one. An LCDA's is optional: where it has none, its
+plan numbers print the LGA's. A ward's own abbreviation is not used in numbers. No
 two LGAs or LCDAs in a state may share one, nor two wards under one parent.
 
 ## Settings
@@ -119,9 +121,10 @@ Pillars count up in two series and are written `PBSN0001` to `PBSN9999`, then
 
 A plan number is written in the format from the settings. Clearance plot and
 apartment plans share one counter; Regularization has its own. A ward uses its
-LCDA's abbreviation, or its LGA's when it has no LCDA. A number already held by a
-Surfboard plan is passed over. A plan keeps its number through returns. Nothing
-is issued while an abbreviation or an officer's value is missing.
+LCDA's abbreviation, or its LGA's when the LCDA has none or there is no LCDA. A
+number already held by a Surfboard plan is passed over. A plan keeps its number
+through returns. Nothing is issued while the state's or the LGA's abbreviation, or
+an officer's value, is missing.
 
 A starting number cannot be moved back into numbers already issued.
 

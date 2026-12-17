@@ -28,7 +28,11 @@ type Tx = Prisma.TransactionClient;
 /** How far to look past numbers that are already in use before giving up. */
 const MAX_TRIES = 1000;
 
-/** A number names its LCDA; a ward with no LCDA uses the LGA. */
+/**
+ * A number names the LCDA when it has an abbreviation, and otherwise the LGA.
+ * A ward uses the LCDA it sits in, or the LGA when it has no LCDA. A ward's own
+ * abbreviation is not used. Only the state and the LGAs have to be set.
+ */
 async function abbreviations(tx: Tx, stateId: string, areaId: string) {
   const areas = await tx.ossgAdminArea.findMany({
     where: { stateId },
@@ -45,12 +49,11 @@ async function abbreviations(tx: Tx, stateId: string, areaId: string) {
   }
   if (chain.length === 0) throw new NotFoundError("Area");
 
-  const named =
-    chain.find((a) => a.level === "LCDA") ??
-    chain.find((a) => a.level === "LGA");
+  const lcda = chain.find((a) => a.level === "LCDA");
+  const lga = chain.find((a) => a.level === "LGA");
   return {
     state: byId.get(stateId)?.abbreviation ?? null,
-    area: named?.abbreviation ?? null,
+    area: lcda?.abbreviation ?? lga?.abbreviation ?? null,
   };
 }
 

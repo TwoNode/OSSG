@@ -110,8 +110,9 @@ application is with the officers (`OPEN_CLEARANCE`; Surfboard checks its own hol
   handle the reason `OPEN_CLEARANCE`).
 - Surfboard lock indicators on the plan screens are not built: a refused action
   says why. The Clearance page shows each plan's lock.
-- Applications are made only when the revenue code, abbreviations and areas are
-  set (`getReadiness`), so nothing is accepted before the Office has set up.
+- Applications are made only when the revenue code, the state and LGA
+  abbreviations and the areas are set (`getReadiness`; an LCDA's abbreviation is
+  optional), so nothing is accepted before the Office has set up.
 
 ## Tests
 
