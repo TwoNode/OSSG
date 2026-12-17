@@ -89,6 +89,10 @@ code of every signed plan and cannot be changed on a plan already signed. Saving
 it, or pressing Confirm on the unchanged value, clears the warning. The warning
 does not stop applications.
 
+**The signature box** (`signing.placement`) also decides where the writing under the
+signature goes: the name, designation, state and date, written below the box. Leave
+room for four lines under it (ossg/docs/regularization.md, Signing).
+
 **Fees.** The area is rounded up to a whole square metre. Rows must follow on
 without gaps or overlaps. Past the last row, each further block adds the step
 amounts. A CSV (`from-to,clearance,charting`) fills the rows; nothing is saved
