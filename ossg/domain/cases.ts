@@ -253,6 +253,8 @@ export type CaseDetail = CaseRow & {
   signed: SignedView | null;
   /** False when the officer may sign but has no signature on file. */
   hasSignature: boolean;
+  /** Whether signing asks for the officer's password (a setting, off to begin with). */
+  signNeedsPassword: boolean;
   /** Comments to pick from when returning. */
   savedComments: string[];
 };

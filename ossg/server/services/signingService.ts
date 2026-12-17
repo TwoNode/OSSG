@@ -2,7 +2,8 @@
  * The Surveyor General’s signature on a plan: the page is drawn as a picture,
  * the QR code, the signature and the writing under it (name, designation, state
  * and date) are drawn on it, and that picture is the signed PDF.
- * The signature is recorded only once the file is stored.
+ * The signature is recorded only once the file is stored. The Surveyor General is
+ * asked for their password only while the Office has turned that on in Settings.
  */
 import crypto from "node:crypto";
 import path from "node:path";
@@ -186,14 +187,20 @@ async function stamp(
 export async function signPlan(
   actor: OssgActor,
   caseId: string,
-  input: { version: number; password: string }
+  input: { version: number; password?: string }
 ): Promise<{ verifyUrl: string }> {
   const plan = await findCase(caseId);
   if (!(await holds(prisma, actor, plan, "SURVEYOR_GENERAL"))) {
     throw new ConflictError("This plan is not with you.");
   }
   if (plan.version !== input.version) throw changedElsewhere();
-  await confirmPassword(actor.id, input.password);
+  // The password is asked for only while the Office has turned that on in Settings.
+  if ((await getSetting("signing.requirePassword")).value) {
+    if (!input.password) {
+      throw invalid("password", "Type your password to sign.");
+    }
+    await confirmPassword(actor.id, input.password);
+  }
 
   const signature = await signatureInUse(actor.id);
   if (!signature) {

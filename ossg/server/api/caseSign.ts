@@ -6,7 +6,8 @@ import { signPlan } from "@/ossg/server/services/signingService";
 const schema = z
   .object({
     version: z.number().int().min(1),
-    password: z.string().min(1).max(200),
+    // Needed only while the setting asks for it; the service says so if it is missing.
+    password: z.string().min(1).max(200).optional(),
   })
   .strict();
 

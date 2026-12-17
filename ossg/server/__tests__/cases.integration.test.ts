@@ -36,6 +36,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
   let submission: typeof import("@/ossg/server/services/stageService");
   let signing: typeof import("@/ossg/server/services/signingService");
   let signatures: typeof import("@/ossg/server/services/signatureService");
+  let settings: typeof import("@/ossg/server/services/settingsService");
   let maps: typeof import("@/ossg/server/services/mapService");
 
   type Actor = Parameters<typeof cases.createCase>[0];
@@ -89,6 +90,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     submission = await import("@/ossg/server/services/stageService");
     signing = await import("@/ossg/server/services/signingService");
     signatures = await import("@/ossg/server/services/signatureService");
+    settings = await import("@/ossg/server/services/settingsService");
     maps = await import("@/ossg/server/services/mapService");
     const { utmToLonLat } = await import("@/lib/geo/crs");
 
@@ -543,6 +545,50 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
   const sign = (actor: Actor, id: string, v: number, password = PASSWORD) =>
     signing.signPlan(actor, id, { version: v, password });
 
+  /** The Office turning the password on (or off again) in Settings. */
+  const askForPassword = async (on: boolean) =>
+    settings.updateSetting(
+      north,
+      "signing.requirePassword",
+      on,
+      (await settings.getSetting("signing.requirePassword")).version
+    );
+
+  it("signs without a password while the setting is off, which is how it starts", async () => {
+    const { id, general } = await atSigning();
+    await addSignature(general.id);
+    const before = await cases.getCase(general, id);
+    expect(before.signNeedsPassword).toBe(false);
+    expect((await settings.getSetting("signing.requirePassword")).value).toBe(
+      false
+    );
+    const { verifyUrl } = await signing.signPlan(general, id, {
+      version: before.version,
+    });
+    expect(verifyUrl).toMatch(/\/verify\//);
+    expect((await cases.getCase(general, id)).stage).toBe("SIGNED");
+  });
+
+  it("asks for the password once the Office turns that on, and stops asking when it is turned off", async () => {
+    const { id, general } = await atSigning();
+    await addSignature(general.id);
+    await askForPassword(true);
+    const on = await cases.getCase(general, id);
+    expect(on.signNeedsPassword).toBe(true);
+    await expect(
+      signing.signPlan(general, id, { version: on.version })
+    ).rejects.toThrow(/Type your password/);
+    await expect(sign(general, id, on.version, "wrong")).rejects.toThrow(
+      /not your password/
+    );
+    expect((await cases.getCase(general, id)).stage).toBe("SURVEYOR_GENERAL");
+
+    await askForPassword(false);
+    expect((await cases.getCase(general, id)).signNeedsPassword).toBe(false);
+    await signing.signPlan(general, id, { version: on.version });
+    expect((await cases.getCase(general, id)).stage).toBe("SIGNED");
+  });
+
   it("writes the name, designation, state and date under the signature", async () => {
     const { id, general } = await atSigning();
     await addSignature(general.id);
@@ -580,9 +626,13 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
 
   it("signs once, with a password and a signature, and then nothing changes", async () => {
     const { id, saved, examiner, general } = await atSigning();
+    await askForPassword(true);
     const now = await version(id);
     await expect(sign(general, id, now)).rejects.toThrow(/not set up/);
     await addSignature(general.id);
+    await expect(
+      signing.signPlan(general, id, { version: now })
+    ).rejects.toThrow(/Type your password/);
     await expect(sign(general, id, now, "wrong")).rejects.toThrow(
       /not your password/
     );
@@ -637,9 +687,10 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     await expect(signing.publicPlan("no-such-plan")).rejects.toThrow();
   });
 
-  it("stops password guessing", async () => {
+  it("stops password guessing, while the Office asks for the password", async () => {
     const { id, general } = await atSigning();
     await addSignature(general.id);
+    await askForPassword(true);
     const now = await version(id);
     for (let i = 0; i < 5; i++) {
       await expect(sign(general, id, now, "wrong")).rejects.toThrow(
