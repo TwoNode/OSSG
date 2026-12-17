@@ -7,6 +7,7 @@ As of 2026-12-15 (phase 5). A page marked **not built** does not exist yet. The 
 
 ```text
 Anyone
+├── /                                Front page: the four services and the way to sign in
 ├── /ossg/login                      Sign in
 ├── /ossg/reset-password             Set or reset a password
 ├── /ossg/setup                      First-run setup: create the first Super Admin (needs the
@@ -68,6 +69,11 @@ Regularization
     ├── /ossg/regularization/map           Every plan on a map
     └── /ossg/regularization/[caseId]      Download; sign or return while it is theirs
 
+Clearance map only
+└── Surveyor General
+    └── /ossg/surfboard-clearance/map          Every application on a map, with no link into
+                                               the applications (the map viewer, map-viewer.md)
+
 Clearance
 ├── Clearance Charting Officer
 │   ├── /ossg/surfboard-clearance              Applications from Surfboard, by state of play
@@ -124,4 +130,5 @@ Revocation
   Admin reads approved ones and their receipts.
 - An application from Surfboard is read by every Clearance Charting and Clearance
   Officer and the Super Admin; only the Super Admin can close one. A surveyor
-  reads only their own.
+  reads only their own. The Surveyor General sees them on the Clearance map only,
+  without the link into an application.

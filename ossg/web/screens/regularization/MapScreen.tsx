@@ -59,7 +59,7 @@ export function CasesMap({ service }: { service: CaseService }) {
     <div>
       <PageHeading
         title="Map viewer"
-        description={`Every ${TITLES[service]} plan. Zoom in for plan and pillar numbers; press a parcel to open it.`}
+        description={`Every ${TITLES[service]} plan. Search for a plan or a place, zoom in for plan and pillar numbers, and press a parcel to open it.`}
       />
       {error && <Notice>{error}</Notice>}
       {data && data.total > data.plans.length && (
@@ -90,6 +90,7 @@ export function CasesMap({ service }: { service: CaseService }) {
         shapes={shapes}
         label="Map of all plans"
         className="h-[calc(100dvh-17rem)] min-h-[22rem]"
+        viewer
       />
     </div>
   );

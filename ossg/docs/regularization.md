@@ -77,7 +77,9 @@ contacts, no list. 60 requests in 5 minutes from one address.
 - Plan number and stage appear on a parcel when zoomed in, pillar numbers when
   zoomed in further. A label that would cover another is left out until the map
   is closer. Pressing a parcel in the viewer opens it.
-- Streets are from OpenStreetMap.
+- Basemaps (Google Roadmap, Satellite, Hybrid, Terrain, OpenStreetMap), the Lagos
+  shift, search for a plan or a place and full screen: see
+  [`map-viewer.md`](map-viewer.md).
 
 ## Choices made where the plan was silent
 

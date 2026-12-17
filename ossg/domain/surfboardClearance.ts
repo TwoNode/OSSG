@@ -156,6 +156,22 @@ export function approvalRefusal(args: {
 export const approvalRolesOf = (roles: OssgRoleName[]): ApprovalRole[] =>
   APPROVAL_ROLES.filter((r) => roles.includes(r));
 
+/** Whether an officer works the applications from Surfboard: reads, queries, approves. */
+export const mayReviewApplications = (me: {
+  isSuperAdmin: boolean;
+  roles: OssgRoleName[];
+}) => me.isSuperAdmin || approvalRolesOf(me.roles).length > 0;
+
+/**
+ * Whether an officer sees the Clearance map: those who work the applications,
+ * and the Surveyor General, who looks at the map but does not open the
+ * applications.
+ */
+export const maySeeClearanceMap = (me: {
+  isSuperAdmin: boolean;
+  roles: OssgRoleName[];
+}) => mayReviewApplications(me) || me.roles.includes("SURVEYOR_GENERAL");
+
 /** What the pillar, plan and result numbers are shown as to the surveyor. */
 export type LockKind = "SUBMITTED" | "QUERIED" | "LAYOUT" | "CLEARED";
 

@@ -94,14 +94,14 @@ export default function HomeScreen() {
                   <span className="mt-1 block text-sm text-muted-foreground">
                     {service.id === "certificate-of-deposit"
                       ? href
-                        ? "Opens the Certificate of Deposit screens in Surfboard, in a new tab."
+                        ? "Opens the Certificate of Deposit screens in a new tab."
                         : "The address of the Certificate of Deposit screens is not set up yet."
                       : !href
                         ? "Not built yet."
                         : service.id === "clearance"
                           ? mayClearDirectly(me)
                             ? "Prepare and approve a Clearance directly, or review surveyors' applications."
-                            : "Review the applications surveyors send through Surfboard."
+                            : "Review the applications surveyors send."
                           : service.id === "revocation"
                             ? "Plans from Revocation Officer 1 to signature."
                             : "Plans from the Zonal Officer to signature."}

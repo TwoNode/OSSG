@@ -51,48 +51,48 @@ New tables are named `Ossg*` and live in `prisma/schema/ossg.prisma`.
 
 ### Imports, all through `host/`
 
-| Adapter              | Shared module                                         | Used for                                                |
-| :------------------- | :---------------------------------------------------- | :------------------------------------------------------ |
-| `host/db.ts`         | `@/lib/prisma`                                        | Database client (adds pool limits)                      |
-|                      | `@/prisma/generated`                                  | Prisma types and errors                                 |
-| `host/authTables.ts` | `@/lib/prisma`                                        | Writes `PasswordResetToken`, `RefreshToken`             |
-|                      | `@/utils/platform`                                    | The `ossg` platform id on those rows                    |
-| `host/boundaries.ts` | `@/lib/prisma`                                        | Reads `nigeria_ward_admin_boundaries`                   |
-| `host/http.ts`       | `@/lib/api/withAuth`                                  | Session check, JSON errors                              |
-|                      | `@/lib/api/validate`                                  | Request body validation                                 |
-|                      | `@/lib/api/errors`                                    | Error classes and their status codes                    |
-|                      | `@/lib/auth/csrf`                                     | Same-origin check on changes                            |
-|                      | `@/lib/auth/rateLimit`                                | Limits (stored in `LoginAttempt`)                       |
-| `host/pdfRender.ts`  | None (npm packages and `public/pdfjs/standard_fonts`) | Draws the page that is signed                           |
-| `host/geo.ts`        | `@/lib/geo/crs`                                       | Projected coordinates to longitude/latitude             |
-| `host/recordCopy.ts` | `@/lib/recordCopy/pdfUtils`                           | Text of a PDF drawing                                   |
-|                      | `@/lib/recordCopy/verification`                       | Record copy verification engine (a copy of Surfboard's) |
-| `host/planReader.ts` | None (OpenAI over `fetch`, `OPENAI_API_KEY`)          | AI reading of a plan number and of a pillar table       |
-| `host/platform.ts`   | `@/utils/platform`                                    | `Platform.OSSG`, `OssgSessionRole`                      |
-|                      | `@/lib/api/types`                                     | API response shape                                      |
-|                      | `@/lib/auth/userLookup`                               | `NativeAuthUser` type                                   |
-| `host/mail.ts`       | `@/lib/mail/sendMail`                                 | `sendMail` (Zoho SMTP or ZeptoMail)                     |
-|                      | `@/lib/siteUrl`                                       | Public address for links in emails                      |
-| `host/web/ui.ts`     | `@/components/ui/button`                              | Button                                                  |
-|                      | `@/components/ui/input`                               | Text field (setup page)                                 |
-|                      | `@/components/ui/label`                               | Field label (setup page)                                |
-|                      | `@/components/ui/password-input`                      | Password field with show and hide (setup page)          |
-|                      | `@/components/ui/alert`                               | Error message (setup page)                              |
-|                      | `@/components/ui/card`                                | Card                                                    |
-|                      | `@/components/ui/dialog`                              | Dialog                                                  |
-|                      | `@/components/ui/dropdown-menu`                       | Account, setup and notification menus                   |
-| `host/web/shell.ts`  | `@/components/sidebars/sidebar`                       | Sidebar                                                 |
-|                      | `@/components/sidebars/menu`                          | Menu item type                                          |
-|                      | `@/hooks/use-sidebar`, `@/hooks/use-store`            | Sidebar open and collapsed state                        |
-|                      | `@/components/dashboard/ThemeToggle`                  | Light and dark switch                                   |
-|                      | `@/hooks/useTheme`                                    | Theme switch in the account menu on a phone             |
-|                      | `@/components/ConfirmedLogoutLink`                    | Sign-out confirmation                                   |
-| `host/web/auth.ts`   | `@/components/auth/AuthSplitLayout`                   | Sign-in page frame                                      |
-|                      | `@/components/auth/NativeAuthCard`                    | Sign-in form                                            |
-|                      | `@/components/auth/ResetPasswordCard`                 | Set and reset password form                             |
-|                      | `@/hooks/useNativeAuthRefresh`                        | Keeps the 15-minute access token fresh                  |
-|                      | `@/lib/auth/clientRefreshManager`                     | Renews a session once on a 401                          |
-|                      | `@/lib/auth/authApiClient`                            | "Email me a password link" in the header                |
+| Adapter              | Shared module                                         | Used for                                                                     |
+| :------------------- | :---------------------------------------------------- | :--------------------------------------------------------------------------- |
+| `host/db.ts`         | `@/lib/prisma`                                        | Database client (adds pool limits)                                           |
+|                      | `@/prisma/generated`                                  | Prisma types and errors                                                      |
+| `host/authTables.ts` | `@/lib/prisma`                                        | Writes `PasswordResetToken`, `RefreshToken`                                  |
+|                      | `@/utils/platform`                                    | The `ossg` platform id on those rows                                         |
+| `host/boundaries.ts` | `@/lib/prisma`                                        | Reads `nigeria_ward_admin_boundaries`                                        |
+| `host/http.ts`       | `@/lib/api/withAuth`                                  | Session check, JSON errors                                                   |
+|                      | `@/lib/api/validate`                                  | Request body validation                                                      |
+|                      | `@/lib/api/errors`                                    | Error classes and their status codes                                         |
+|                      | `@/lib/auth/csrf`                                     | Same-origin check on changes                                                 |
+|                      | `@/lib/auth/rateLimit`                                | Limits (stored in `LoginAttempt`)                                            |
+| `host/pdfRender.ts`  | None (npm packages and `public/pdfjs/standard_fonts`) | Draws the page that is signed                                                |
+| `host/geo.ts`        | `@/lib/geo/crs`                                       | Projected coordinates to longitude/latitude, and the Lagos shift for drawing |
+| `host/recordCopy.ts` | `@/lib/recordCopy/pdfUtils`                           | Text of a PDF drawing                                                        |
+|                      | `@/lib/recordCopy/verification`                       | Record copy verification engine (a copy of Surfboard's)                      |
+| `host/planReader.ts` | None (OpenAI over `fetch`, `OPENAI_API_KEY`)          | AI reading of a plan number and of a pillar table                            |
+| `host/platform.ts`   | `@/utils/platform`                                    | `Platform.OSSG`, `OssgSessionRole`                                           |
+|                      | `@/lib/api/types`                                     | API response shape                                                           |
+|                      | `@/lib/auth/userLookup`                               | `NativeAuthUser` type                                                        |
+| `host/mail.ts`       | `@/lib/mail/sendMail`                                 | `sendMail` (Zoho SMTP or ZeptoMail)                                          |
+|                      | `@/lib/siteUrl`                                       | Public address for links in emails                                           |
+| `host/web/ui.ts`     | `@/components/ui/button`                              | Button                                                                       |
+|                      | `@/components/ui/input`                               | Text field (setup page)                                                      |
+|                      | `@/components/ui/label`                               | Field label (setup page)                                                     |
+|                      | `@/components/ui/password-input`                      | Password field with show and hide (setup page)                               |
+|                      | `@/components/ui/alert`                               | Error message (setup page)                                                   |
+|                      | `@/components/ui/card`                                | Card                                                                         |
+|                      | `@/components/ui/dialog`                              | Dialog                                                                       |
+|                      | `@/components/ui/dropdown-menu`                       | Account, setup and notification menus                                        |
+| `host/web/shell.ts`  | `@/components/sidebars/sidebar`                       | Sidebar                                                                      |
+|                      | `@/components/sidebars/menu`                          | Menu item type                                                               |
+|                      | `@/hooks/use-sidebar`, `@/hooks/use-store`            | Sidebar open and collapsed state                                             |
+|                      | `@/components/dashboard/ThemeToggle`                  | Light and dark switch                                                        |
+|                      | `@/hooks/useTheme`                                    | Theme switch in the account menu on a phone                                  |
+|                      | `@/components/ConfirmedLogoutLink`                    | Sign-out confirmation                                                        |
+| `host/web/auth.ts`   | `@/components/auth/AuthSplitLayout`                   | Sign-in page frame                                                           |
+|                      | `@/components/auth/NativeAuthCard`                    | Sign-in form                                                                 |
+|                      | `@/components/auth/ResetPasswordCard`                 | Set and reset password form                                                  |
+|                      | `@/hooks/useNativeAuthRefresh`                        | Keeps the 15-minute access token fresh                                       |
+|                      | `@/lib/auth/clientRefreshManager`                     | Renews a session once on a 401                                               |
+|                      | `@/lib/auth/authApiClient`                            | "Email me a password link" in the header                                     |
 
 ### Surfboard: not an import, a network call
 
@@ -104,15 +104,15 @@ Surfboard exists. The contract and the order of calls are in
 
 ### Files outside `ossg/` that know about OSSG
 
-| File                                                                                                                                                                | What it does                                                  |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------ |
-| `app/page.tsx`                                                                                                                                                      | Sends `/` to `/ossg`                                          |
-| `utils/platform.ts`                                                                                                                                                 | `Platform.OSSG`, `OssgSessionRole`                            |
-| `lib/auth/userLookup.ts`                                                                                                                                            | Finds an officer for sign-in (calls `server/accountStore.ts`) |
-| `lib/auth/passwordReset.ts`                                                                                                                                         | Issues the password link (path from `OSSG_CONFIG`)            |
-| `lib/mail/passwordEmail.ts`                                                                                                                                         | The password email (OSSG name and colour)                     |
-| `app/api/v1/auth/login/route.ts`                                                                                                                                    | Officers' sessions last one day                               |
-| `app/api/v1/auth/logout/route.ts`, `app/api/v1/auth/refresh/route.ts`, `app/api/v1/auth/request-password-reset/route.ts`, `app/api/v1/auth/reset-password/route.ts` | The rest of the sign-in endpoints                             |
+| File                                                                                                                                                                | What it does                                                   |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------- |
+| `app/page.tsx`                                                                                                                                                      | The public front page at `/` (`web/screens/LandingScreen.tsx`) |
+| `utils/platform.ts`                                                                                                                                                 | `Platform.OSSG`, `OssgSessionRole`                             |
+| `lib/auth/userLookup.ts`                                                                                                                                            | Finds an officer for sign-in (calls `server/accountStore.ts`)  |
+| `lib/auth/passwordReset.ts`                                                                                                                                         | Issues the password link (path from `OSSG_CONFIG`)             |
+| `lib/mail/passwordEmail.ts`                                                                                                                                         | The password email (OSSG name and colour)                      |
+| `app/api/v1/auth/login/route.ts`                                                                                                                                    | Officers' sessions last one day                                |
+| `app/api/v1/auth/logout/route.ts`, `app/api/v1/auth/refresh/route.ts`, `app/api/v1/auth/request-password-reset/route.ts`, `app/api/v1/auth/reset-password/route.ts` | The rest of the sign-in endpoints                              |
 
 ### Things used without an import
 
@@ -134,7 +134,8 @@ A search for imports will not find these.
   allow `PUT` from the site. `OSSG_S3_ENDPOINT` is only for a stand-in on a
   developer's machine.
 - **Public address.** `/verify/{id}` is printed in the QR code of signed plans and
-  must keep working. It loads map tiles from OpenStreetMap.
+  must keep working. Its map loads tiles from Google and OpenStreetMap
+  ([`docs/map-viewer.md`](docs/map-viewer.md)).
 - **Environment variables:** see `.env.example`. `SETUP_TOKEN` opens the first-run
   setup page (`/ossg/setup`, `server/services/setupService.ts`); without it, or once a
   Super Admin exists, the page is closed.
@@ -142,7 +143,11 @@ A search for imports will not find these.
 - **Database locks.** Numbering and area loading use PostgreSQL advisory locks
   (`pg_advisory_xact_lock`).
 - **Imagery shift.** `host/geo.ts` holds the Lagos shift for Google imagery as a
-  constant (the value Surfboard starts with).
+  constant (the value Surfboard starts with). Every map applies it when it draws
+  (`web/components/map/PlanMap.tsx`); stored and printed values never move.
+- **Outside services the browser calls.** Map tiles from `mt1.google.com` and
+  `tile.openstreetmap.org`, and place search from `nominatim.openstreetmap.org`
+  (nothing is sent but what the officer types). See `docs/map-viewer.md`.
 - **Sidebar preference.** The sidebar remembers its state in the browser
   (`localStorage`, key `sidebar`). OSSG turns collapsing off below desktop width
   because the phone drawer would show icons only (`web/components/OssgShell.tsx`).

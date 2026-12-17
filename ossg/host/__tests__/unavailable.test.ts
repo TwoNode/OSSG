@@ -9,7 +9,7 @@ describe("when Surfboard does not answer", () => {
     expect(await response.json()).toMatchObject({
       success: false,
       code: "SURFBOARD_UNAVAILABLE",
-      error: "Surfboard is not answering. Try again in a moment.",
+      error: "The surveyors' portal is not answering. Try again in a moment.",
     });
   });
 });

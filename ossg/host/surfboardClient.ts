@@ -31,7 +31,9 @@ export function surfboardPageUrl(path: string): string | null {
 
 /** Raised when Surfboard cannot be reached or answers with something unexpected. */
 export class SurfboardUnavailableError extends ApiError {
-  constructor(message = "Surfboard is not answering. Try again in a moment.") {
+  constructor(
+    message = "The surveyors' portal is not answering. Try again in a moment."
+  ) {
     super(503, "SURFBOARD_UNAVAILABLE", message);
   }
 }
@@ -99,8 +101,8 @@ export async function callSurfboard<T>(
   if (response.ok && payload?.success) return payload.data;
   if (!payload) throw new SurfboardUnavailableError();
   if (payload.success) throw new SurfboardUnavailableError();
-  const message = payload.error ?? "Surfboard refused the request.";
-  if (response.status === 404) throw new NotFoundError("Surfboard record");
+  const message = payload.error ?? "The surveyors' portal refused the request.";
+  if (response.status === 404) throw new NotFoundError("Record");
   if (response.status === 409) throw new ConflictError(message);
   if (response.status === 400 && payload.code === "VALIDATION_ERROR") {
     throw new ValidationError(payload.details ?? { _: message }, message);

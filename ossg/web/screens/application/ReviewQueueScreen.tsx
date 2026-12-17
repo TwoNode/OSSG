@@ -34,8 +34,8 @@ export default function ReviewQueueScreen() {
   return (
     <div>
       <PageHeading
-        title="Clearance from Surfboard"
-        description="Applications surveyors sent through Surfboard, oldest first."
+        title="Clearance applications"
+        description="Applications sent by surveyors, oldest first."
         action={
           <Button asChild variant="outline">
             <Link href="/ossg/surfboard-clearance/map">Map viewer</Link>

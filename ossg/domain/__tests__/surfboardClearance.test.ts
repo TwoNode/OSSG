@@ -6,6 +6,8 @@ import {
   fieldsAreFixed,
   layoutProblems,
   lockRefuses,
+  mayReviewApplications,
+  maySeeClearanceMap,
   planProblems,
   strongestLock,
   submissionBlockers,
@@ -244,5 +246,41 @@ describe("submissionBlockers", () => {
         "The administrative areas have not been loaded.",
       ])
     ).toHaveLength(3);
+  });
+});
+
+describe("who sees the Clearance map", () => {
+  const who = (roles: string[], isSuperAdmin = false) => ({
+    isSuperAdmin,
+    roles: roles as never,
+  });
+
+  it("the Clearance officers and the Super Admin work the applications and see the map", () => {
+    for (const me of [
+      who(["CLEARANCE_CHARTING"]),
+      who(["CLEARANCE_OFFICER"]),
+      who([], true),
+    ]) {
+      expect(mayReviewApplications(me)).toBe(true);
+      expect(maySeeClearanceMap(me)).toBe(true);
+    }
+  });
+
+  it("the Surveyor General sees the map without working the applications", () => {
+    const me = who(["SURVEYOR_GENERAL"]);
+    expect(maySeeClearanceMap(me)).toBe(true);
+    expect(mayReviewApplications(me)).toBe(false);
+  });
+
+  it("no one else sees it", () => {
+    for (const roles of [
+      ["ZONAL_OFFICER"],
+      ["EXAMINATION_OFFICER"],
+      ["REVOCATION_OFFICER_1"],
+      ["DIRECTOR_CADASTRAL"],
+      [],
+    ]) {
+      expect(maySeeClearanceMap(who(roles))).toBe(false);
+    }
   });
 });

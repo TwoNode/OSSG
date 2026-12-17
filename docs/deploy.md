@@ -142,8 +142,9 @@ are set, Surfboard's Clearance pages do not exist and its plans behave as before
   only been tried on made-up receipts.
 - **A real survey sheet.** Both the drawing check and the QR position were tried only
   on a text page made for the rehearsal.
-- **Google imagery** on the result sheet is shifted by a constant for Lagos
-  (`ossg/host/geo.ts`); check one known parcel.
+- **Google imagery** on the result sheet and on every map is shifted by a constant
+  for Lagos (`ossg/host/geo.ts`); check one known parcel on Google Hybrid, on a map
+  and on the sheet.
 
 ## Looking after it
 

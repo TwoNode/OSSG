@@ -269,7 +269,7 @@ export async function submitApplication(
   if (!contact) throw new NotFoundError("Account");
   if (!contact.surconNumber) {
     throw new ConflictError(
-      "Add your SURCON number to your Surfboard profile before applying."
+      "Add your SURCON number to your profile before applying."
     );
   }
   const surcon = contact.surconNumber;

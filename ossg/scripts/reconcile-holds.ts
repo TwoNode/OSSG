@@ -38,7 +38,7 @@ async function main() {
     ).map((c) => c.id)
   );
   console.log(
-    `${held.length} holds in Surfboard, ${orphans.length} without an open application here.`
+    `${held.length} holds on the surveyors' portal, ${orphans.length} without an open application here.`
   );
   for (const { applicationId } of orphans) {
     console.log(
