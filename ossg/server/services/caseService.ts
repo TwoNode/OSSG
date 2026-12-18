@@ -31,6 +31,7 @@ import {
   nameOf,
 } from "@/ossg/server/services/caseRules";
 import { lastVerification } from "@/ossg/server/services/caseVerification";
+import { listRowsFor } from "@/ossg/server/services/caseListing";
 import { areasOf, officerFor } from "@/ossg/server/services/caseAccess";
 import { flagsFor } from "@/ossg/server/services/revocationService";
 import { issuePlanNumber } from "@/ossg/server/services/planNumberService";
@@ -270,6 +271,8 @@ const rowSelect = {
   stage: true,
   returned: true,
   updatedAt: true,
+  version: true,
+  signed: { select: { id: true } },
   area: { select: { name: true } },
 } satisfies Prisma.OssgCaseSelect;
 
@@ -329,7 +332,12 @@ export async function listCases(
     }),
     prisma.ossgCase.count({ where }),
   ]);
-  return { rows: rows.map(rowView), total, page, pageSize: CASE_PAGE_SIZE };
+  return {
+    rows: await listRowsFor(actor, service, queue, rows.map(rowView)),
+    total,
+    page,
+    pageSize: CASE_PAGE_SIZE,
+  };
 }
 
 export async function getCase(

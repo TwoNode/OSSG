@@ -63,6 +63,49 @@ is accepted short; without the note the full number is needed
 | Failed       | Something missing or different; the screen lists it | No                         |
 | Needs review | The PDF has no readable text (a scan)               | Yes, for a person to check |
 
+## The plans lists
+
+**Waiting for me** and **All plans** (the same two tabs for Revocation) work without
+opening each plan. Each row shows the plan number, the name, the area, the stage and
+the drawing's last check ("Drawing passed 98%", "failed", "needs a look", "not
+checked", "(out of date)" when the plan changed after it), with these buttons:
+
+| Button               | Where                     | Does                                                                    |
+| :------------------- | :------------------------ | :---------------------------------------------------------------------- |
+| View PDF             | both tabs                 | Opens the newest drawing in a new tab (a link that works for 5 minutes) |
+| Download CAD         | both tabs                 | Saves the newest CAD file                                               |
+| Download signed copy | both tabs, once signed    | Only for the roles that may download a signed plan                      |
+| View on map          | both tabs                 | Opens the map viewer on that plan (`?plan=`), zoomed and its popup open |
+| View check           | both tabs, once checked   | Opens the full result under the row (see below)                         |
+| Check and send       | Waiting, first stage only | Asks "Send ... to ...?", then checks the drawing and sends it on        |
+| Approve and send on  | Waiting, middle stages    | The same question, then approves and sends it on                        |
+
+- The Surveyor General signs on the plan's own screen, where the signature and the
+  drawing are seen: there is no signing button on a row.
+- A send from a row is the same call as the plan's own button, with the version the
+  row was loaded at, so a plan that changed meanwhile is refused. If the drawing
+  fails the check the plan is not sent and the row says so.
+- **The lists update by themselves.** They load again every 15 seconds while the
+  tab is showing, when the tab comes back and when the connection returns, and at
+  once after a send. A plan another officer sends on, returns or signs appears or
+  leaves without a reload; a load that finds nothing new changes nothing on screen,
+  and a failed one leaves the last list in place and says so. The sidebar's counts
+  load again each time the list changes.
+
+### The check, as Surfboard shows it
+
+The result of the drawing check (on the plan's screen and under a row) reads as
+Surfboard's record copy result does: a verdict (**VERIFIED - PASS**, **NEEDS REVIEW**,
+**NOT VERIFIED - FAIL**) with the overall match, the traverse drawn with each side
+green where the drawing agrees, red where it does not and grey where it was not
+found, the reference coordinate and the corner it matched, a table of every leg
+(bearing and distance from the plan's coordinates beside those written on the
+drawing, with a tick), a confidence bar for each leg (green from 95, amber from 80,
+else red), the area, and the issues. The detail is kept with each check
+(`OssgVerification.details`, `domain/verificationDetails.ts`); a check made before it
+was kept shows the verdict, the match and the issues only, until the drawing is
+checked again.
+
 ## Approving and returning
 
 - The Examination Officer approves or returns. Approving checks the drawing again,

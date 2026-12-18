@@ -2,6 +2,7 @@
 import { prisma } from "@/ossg/host/db";
 import { readFile } from "@/ossg/host/storage";
 import type { CaseService, VerificationView } from "@/ossg/domain/cases";
+import type { VerificationDetails } from "@/ossg/domain/verificationDetails";
 import type { Point } from "@/ossg/domain/matching";
 import { checkDrawing } from "@/ossg/server/services/verificationService";
 
@@ -33,12 +34,15 @@ export async function runVerification(
     // check it against: only its pillar numbers are checked.
     planNumber: plan.service === "REGULARIZATION" ? plan.planNumber : null,
   });
+  const { details, ...found } = result;
   const saved = await prisma.ossgVerification.create({
     data: {
       caseId: plan.id,
       documentId: document.id,
       caseVersion: plan.version,
-      ...result,
+      ...found,
+      // Stored as JSON; a check that found nothing to draw has none.
+      details: details ? JSON.parse(JSON.stringify(details)) : undefined,
     },
   });
   return {
@@ -72,5 +76,6 @@ export async function lastVerification(plan: {
     problems: found.problems,
     checkedAt: found.createdAt.toISOString(),
     current: found.documentId === pdf?.id && found.caseVersion === plan.version,
+    details: (found.details as VerificationDetails | null) ?? null,
   };
 }

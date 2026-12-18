@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import { Button, Card } from "@/ossg/host/web/ui";
 import { mayClearDirectly, type ClearancePage } from "@/ossg/domain/clearance";
-import { errorText, ossgFetch } from "@/ossg/web/apiClient";
+import { ossgFetch } from "@/ossg/web/apiClient";
 import { useMe } from "@/ossg/web/session";
+import { useLiveList } from "@/ossg/web/useLiveList";
 import { useUrlSearch } from "@/ossg/web/useUrlSearch";
 import { Notice, PageHeading, Pager } from "@/ossg/web/components/ui";
 
@@ -39,22 +40,17 @@ export default function ClearancesScreen() {
 function List() {
   const [params, setParams] = useUrlSearch();
   const page = Number(params.get("page")) || 1;
-  const [data, setData] = useState<ClearancePage>();
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let current = true;
-    ossgFetch<ClearancePage>(`/clearances?page=${page}`)
-      .then((list) => current && setData(list))
-      .catch((e) => current && setError(errorText(e)));
-    return () => {
-      current = false;
-    };
-  }, [page]);
+  const { value: data, error } = useLiveList(
+    () => ossgFetch<ClearancePage>(`/clearances?page=${page}`),
+    `clearances:${page}`
+  );
 
   return (
     <div>
       {error && <Notice>{error}</Notice>}
+      <p className="mb-2 text-right text-xs text-muted-foreground">
+        Updates by itself every few seconds.
+      </p>
       <Card>
         {!data?.rows.length ? (
           <p className="p-4 text-sm text-muted-foreground">
@@ -94,6 +90,20 @@ function List() {
                     {row.status === "APPROVED" ? "Approved" : "Draft"}
                   </span>
                 </Link>
+                {row.status === "APPROVED" && (
+                  <div className="flex flex-wrap gap-2 px-3 pb-3">
+                    {/* The sheet opens in its own tab and offers "Save as PDF". */}
+                    <Button asChild size="sm" variant="outline">
+                      <a
+                        href={`/ossg/clearance/${row.id}/result?print=1`}
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        Download result sheet
+                      </a>
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

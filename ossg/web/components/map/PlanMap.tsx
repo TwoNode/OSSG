@@ -96,6 +96,7 @@ export function PlanMap({
   label,
   className = "h-72",
   viewer = false,
+  focusId,
 }: {
   /** As stored: the shift is applied here. */
   shapes: MapShape[];
@@ -105,6 +106,8 @@ export function PlanMap({
   className?: string;
   /** The full map viewer: search over plans and places, and full screen. */
   viewer?: boolean;
+  /** A plan to go to and open when the map first shows it (from a list's "View on map"). */
+  focusId?: string;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -319,6 +322,16 @@ export function PlanMap({
     },
     [map, placed, showPopup]
   );
+
+  // Once, when the plan asked for is on the map: the list's "View on map".
+  const focused = useRef<string>(undefined);
+  useEffect(() => {
+    if (!focusId || focused.current === focusId) return;
+    const shape = shapes.find((s) => s.id === focusId);
+    if (!map || !shape) return;
+    focused.current = focusId;
+    goToPlan(shape);
+  }, [map, shapes, focusId, goToPlan]);
 
   const goToPlace = useCallback(
     (place: Place) => {

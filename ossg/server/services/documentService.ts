@@ -103,10 +103,12 @@ export async function finishUpload(
   return { id: documentId };
 }
 
+/** A short-lived link to a file; `inline` opens a PDF in the browser instead of saving it. */
 export async function downloadLink(
   actor: OssgActor,
   caseId: string,
-  documentId: string
+  documentId: string,
+  inline = false
 ) {
   await findReadable(actor, caseId);
   const found = await prisma.ossgDocument.findFirst({
@@ -114,5 +116,5 @@ export async function downloadLink(
     select: { key: true, fileName: true },
   });
   if (!found) throw new NotFoundError("File");
-  return { url: await signDownload(found.key, found.fileName) };
+  return { url: await signDownload(found.key, found.fileName, inline) };
 }

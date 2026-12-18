@@ -53,14 +53,17 @@ export function signUpload(key: string, contentType: string) {
   );
 }
 
-/** A link that downloads the file under `fileName`. */
-export function signDownload(key: string, fileName: string) {
+/**
+ * A link that downloads the file under `fileName`, or, with `inline`, shows it in
+ * the browser (a PDF read in a tab) under that name.
+ */
+export function signDownload(key: string, fileName: string, inline = false) {
   const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
   return getSignedUrl(
     client(),
     new GetObjectCommand({
       ...at(key),
-      ResponseContentDisposition: `attachment; filename="${ascii}"`,
+      ResponseContentDisposition: `${inline ? "inline" : "attachment"}; filename="${ascii}"`,
     }),
     { expiresIn: LINK_SECONDS }
   );
