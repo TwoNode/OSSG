@@ -2,7 +2,10 @@
  * HOST ADAPTER: file storage. OSSG keeps its files under `ossg/` in the host\u2019s
  * private bucket and reaches them only with short-lived signed links. It talks to
  * S3 itself, so it needs no host module. `OSSG_S3_ENDPOINT` points it at a
- * stand-in on a developer\u2019s machine. See ossg/README.md "Dependencies on the host".
+ * stand-in on a developer\u2019s machine. `OSSG_S3_PREFIX` names another folder
+ * for this installation (`ossg-staging`) so that staging and production can share
+ * a bucket: the keys OSSG keeps are unchanged, only where they sit in the bucket.
+ * See ossg/README.md "Dependencies on the host".
  */
 import {
   DeleteObjectCommand,
@@ -12,6 +15,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { bucketKey, folderFrom } from "@/ossg/domain/storageKeys";
 
 const LINK_SECONDS = 300;
 
@@ -34,7 +38,11 @@ function client() {
 
 const bucket = () => process.env.AWS_BUCKET_NAME || "";
 
-const at = (key: string) => ({ Bucket: bucket(), Key: key });
+/** Read each time, so a changed setting is seen without a restart of tests. */
+const at = (key: string) => ({
+  Bucket: bucket(),
+  Key: bucketKey(key, folderFrom(process.env.OSSG_S3_PREFIX)),
+});
 
 /** A link the browser can PUT one file to. */
 export function signUpload(key: string, contentType: string) {
