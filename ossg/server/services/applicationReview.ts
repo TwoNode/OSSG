@@ -104,6 +104,25 @@ export async function reviewQueue(
   };
 }
 
+/**
+ * Applications where it is this officer's turn to approve: the count on the sidebar.
+ * Not the whole "waiting" view, which also holds the ones they have approved already
+ * or that wait for the Charting Officer.
+ */
+export async function applicationsWaitingFor(
+  actor: OssgActor
+): Promise<number> {
+  if (approvalRolesOf(actor.roles).length === 0) return 0;
+  const rows = await prisma.ossgClearance.findMany({
+    where: { source: "SURFBOARD", status: "SUBMITTED" },
+    select: {
+      status: true,
+      approvals: { where: { voidedAt: null }, select: { role: true } },
+    },
+  });
+  return rows.filter((row) => turnOf(actor, row).role !== null).length;
+}
+
 /** The role this officer approves as now, or why they cannot. */
 function turnOf(
   actor: OssgActor,

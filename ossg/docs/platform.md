@@ -88,6 +88,14 @@ charting).
   demote themselves. The first is made on `/ossg/setup`, with the `SETUP_TOKEN`
   setting; that page works only while there is none.
 - A session lasts one day.
+- What waits for an officer is shown as an amber count on the sidebar entries and
+  on the Services cards: Regularization and Revocation show the plans at a stage
+  the officer acts on (the total of their "Waiting for me" list); Clearance
+  applications shows the applications where it is the officer's turn to approve
+  (not the ones they approved already, nor those waiting for the Charting
+  Officer). Nothing is shown for zero, and "99+" above 99. Direct Clearance has no
+  queue, so no count. The counts load with the page, again on every page change,
+  when the tab comes back and each minute (`GET /api/v1/ossg/waiting`).
 - Opening a page without being signed in sends the officer to the sign-in page, and
   signing in brings them back to that page, with its query (`loginUrlFor`, which puts
   it in the address as `post_login_redirect_url`). The start page, the sign-in pages
@@ -237,12 +245,13 @@ and after. There is no way to edit or delete an entry in the app.
 ## API
 
 All under `/api/v1/ossg`. Every route needs an officer session; changes need a
-same-origin request. All except `me`, `register`, `notifications` and `cases`
+same-origin request. All except `me`, `waiting`, `register`, `notifications` and `cases`
 need Super Admin; `cases` needs a Regularization role.
 
 | Route                                     | Methods            |
 | :---------------------------------------- | :----------------- |
 | `me`                                      | GET                |
+| `waiting`                                 | GET                |
 | `officers`                                | GET, POST          |
 | `officers/[officerId]`                    | PATCH              |
 | `officers/[officerId]/areas`              | PUT                |

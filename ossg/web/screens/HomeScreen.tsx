@@ -12,6 +12,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { useMe } from "@/ossg/web/session";
+import { useWaiting } from "@/ossg/web/waiting";
+import { badgeText } from "@/ossg/domain/waiting";
 import { mayClearDirectly } from "@/ossg/domain/clearance";
 import { OSSG_ROLE_LABELS, OSSG_SERVICES } from "@/ossg/domain/roles";
 
@@ -35,6 +37,7 @@ const greetingFor = (hour: number) =>
 
 export default function HomeScreen() {
   const me = useMe();
+  const waiting = useWaiting();
   const [greeting, setGreeting] = useState("Welcome");
   // The officer's own clock, known only in the browser.
   useEffect(() => setGreeting(greetingFor(new Date().getHours())), []);
@@ -70,6 +73,15 @@ export default function HomeScreen() {
         <ul className="mt-6 grid gap-4 sm:grid-cols-2">
           {services.map((service) => {
             const Icon = ICONS[service.id];
+            const badge = badgeText(
+              service.id === "regularization"
+                ? waiting?.regularization
+                : service.id === "revocation"
+                  ? waiting?.revocation
+                  : service.id === "clearance"
+                    ? waiting?.clearanceApplications
+                    : undefined
+            );
             const href =
               service.id === "certificate-of-deposit"
                 ? CERTIFICATE_OF_DEPOSIT_URL
@@ -86,8 +98,17 @@ export default function HomeScreen() {
               <Card
                 className={`flex h-full items-start gap-4 p-5 ${href ? "transition-shadow hover:shadow-md" : ""}`}
               >
-                <span className="rounded-lg bg-emerald-50 p-2.5 text-[#0F6B4F] dark:bg-emerald-950 dark:text-emerald-300">
+                <span className="relative rounded-lg bg-emerald-50 p-2.5 text-[#0F6B4F] dark:bg-emerald-950 dark:text-emerald-300">
                   <Icon className="h-6 w-6" />
+                  {badge && (
+                    <span
+                      className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F59E0B] px-1.5 text-[10.5px] font-bold text-[#3D2600]"
+                      aria-label={`${badge} waiting for you`}
+                      title={`${badge} waiting for you`}
+                    >
+                      {badge}
+                    </span>
+                  )}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{service.title}</span>

@@ -67,10 +67,14 @@ repository. Its production branch is `prod`. It keeps two sets of variables apar
   build do. Until Lagos goes live it is `[ "$VERCEL_GIT_COMMIT_REF" != "main" ]`, so
   only `main` builds. At go-live add `prod`:
   `[ "$VERCEL_GIT_COMMIT_REF" != "main" ] && [ "$VERCEL_GIT_COMMIT_REF" != "prod" ]`.
+- **Before Lagos goes live**, `lagos.`, `www.` and the bare `surveyorgeneral.org` (a
+  307 redirect to `www`) are on the project too, with `lagos.` and `www.` assigned
+  to the branch `main`. They show the staging app with staging data, so a plan signed
+  on staging can be checked at its printed address. This is a stand-in, not Lagos.
 - **Going live** (needs the production AWS key and `SETUP_TOKEN` set as Production
-  variables first): widen the build rule, add `lagos.`, `www.` and the bare
-  `surveyorgeneral.org` (a 307 redirect to `www`) to the project with no branch, then
-  promote `main` into `prod`. Until then those three addresses answer 404.
+  variables first): widen the build rule, take the branch off `lagos.` and `www.`
+  (Settings, Domains, Git Branch: none), then build `prod`: redeploy its latest
+  commit once the rule allows it.
 - **Never** use "Promote to Production" on a build from `main`, and never run
   `vercel deploy --prod` from `main`: either would put a staging build, with staging
   data, behind the production addresses. Production is the `prod` branch only.

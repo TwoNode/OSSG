@@ -64,6 +64,7 @@ New tables are named `Ossg*` and live in `prisma/schema/ossg.prisma`.
 |                      | `@/lib/auth/csrf`                                     | Same-origin check on changes                                                 |
 |                      | `@/lib/auth/rateLimit`                                | Limits (stored in `LoginAttempt`)                                            |
 | `host/pdfRender.ts`  | None (npm packages and `public/pdfjs/standard_fonts`) | Draws the page that is signed                                                |
+| `host/pdfLayout.ts`  | None (npm package `pdfjs-dist`)                       | Where each piece of text stands on a drawing's first page                    |
 | `host/geo.ts`        | `@/lib/geo/crs`                                       | Projected coordinates to longitude/latitude, and the Lagos shift for drawing |
 | `host/recordCopy.ts` | `@/lib/recordCopy/pdfUtils`                           | Text of a PDF drawing                                                        |
 |                      | `@/lib/recordCopy/verification`                       | Record copy verification engine (a copy of Surfboard's)                      |
