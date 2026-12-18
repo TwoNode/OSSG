@@ -131,6 +131,31 @@ export function areaMessages(
   return messages;
 }
 
+/** What the other Super Admins are told when an officer is added. */
+export function officerAddedMessage(
+  officer: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    isSuperAdmin: boolean;
+    roles: OssgRoleName[];
+  },
+  by: string
+): NotificationMessage {
+  const access = [
+    ...(officer.isSuperAdmin ? ["Super Admin"] : []),
+    ...officer.roles.map((role) => OSSG_ROLE_LABELS[role]),
+  ];
+  const name = `${officer.firstName} ${officer.lastName}`.trim();
+  return {
+    title: "Officer added",
+    body: `${by} added ${name} (${officer.email})${
+      access.length ? ` as ${listed(access)}` : " with no role yet"
+    }.`,
+    link: "/ossg/admin/officers",
+  };
+}
+
 export function settingMessage(label: string, by: string): NotificationMessage {
   return {
     title: "Setting changed",

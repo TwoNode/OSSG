@@ -1,18 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Button, Card } from "@/ossg/host/web/ui";
 import { errorText } from "@/ossg/web/apiClient";
-import { Notice, PageHeading, Pager } from "@/ossg/web/components/ui";
+import {
+  fieldClass,
+  Notice,
+  PageHeading,
+  Pager,
+} from "@/ossg/web/components/ui";
 import {
   markNotificationsRead,
   useNotifications,
 } from "@/ossg/web/notifications";
+import { useUrlSearch } from "@/ossg/web/useUrlSearch";
 
 export default function NotificationsScreen() {
-  const [page, setPage] = useState(1);
-  const { data, error } = useNotifications(page);
+  return (
+    <Suspense>
+      <Notifications />
+    </Suspense>
+  );
+}
+
+function Notifications() {
+  const [params, setParams] = useUrlSearch();
+  const q = params.get("q") ?? "";
+  const page = Number(params.get("page")) || 1;
+  // Ask for the search once typing pauses, not on every key.
+  const [asked, setAsked] = useState(q);
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked(q), 250);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const { data, error } = useNotifications(page, asked);
   const [failed, setFailed] = useState("");
 
   function mark(target: { id: string } | { all: true }) {
@@ -38,10 +60,22 @@ export default function NotificationsScreen() {
         }
       />
       {(error || failed) && <Notice>{failed || error}</Notice>}
+      <input
+        className={`${fieldClass} mb-3 w-full sm:max-w-xs`}
+        type="search"
+        aria-label="Search notifications"
+        placeholder="Search notifications"
+        value={q}
+        onChange={(e) => setParams({ q: e.target.value, page: null })}
+      />
       <Card>
         {!data?.rows.length ? (
           <p className="p-4 text-sm text-muted-foreground">
-            {data ? "Nothing yet." : "Loading…"}
+            {!data
+              ? "Loading…"
+              : asked.trim()
+                ? "No notification matches that search."
+                : "Nothing yet."}
           </p>
         ) : (
           <ul>
@@ -99,7 +133,7 @@ export default function NotificationsScreen() {
           page={page}
           total={data.total}
           pageSize={data.pageSize}
-          onPage={setPage}
+          onPage={(next) => setParams({ page: next > 1 ? String(next) : null })}
         />
       )}
     </div>

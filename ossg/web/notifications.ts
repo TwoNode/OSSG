@@ -13,7 +13,8 @@ import { errorText, ossgFetch } from "@/ossg/web/apiClient";
 const CHANGED = "ossg:notifications-changed";
 const EVERY_MS = 60_000;
 
-export function useNotifications(page = 1) {
+/** `search` keeps the messages that hold that text; the bell passes none. */
+export function useNotifications(page = 1, search = "") {
   const pathname = usePathname();
   const [data, setData] = useState<NotificationPage>();
   const [error, setError] = useState("");
@@ -22,7 +23,9 @@ export function useNotifications(page = 1) {
   const load = useCallback(() => {
     // An answer that arrives after a newer request is dropped.
     const request = ++latest.current;
-    ossgFetch<NotificationPage>(`/notifications?page=${page}`)
+    const query = new URLSearchParams({ page: String(page) });
+    if (search.trim()) query.set("q", search.trim());
+    ossgFetch<NotificationPage>(`/notifications?${query}`)
       .then((next) => {
         if (request !== latest.current) return;
         setData(next);
@@ -31,7 +34,7 @@ export function useNotifications(page = 1) {
       .catch((e) => {
         if (request === latest.current) setError(errorText(e));
       });
-  }, [page]);
+  }, [page, search]);
 
   useEffect(() => {
     load();
