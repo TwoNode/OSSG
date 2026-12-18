@@ -13,6 +13,7 @@ import {
 import { aiPillarRows, aiPlanNumber } from "@/ossg/host/planReader";
 import { extractPdfTextAndItems } from "@/ossg/host/recordCopy";
 import type { CaseSaved } from "@/ossg/domain/cases";
+import { NAME_NOT_READ } from "@/ossg/domain/planName";
 import {
   plausible,
   ringArea,
@@ -41,13 +42,15 @@ import {
   nameOf,
 } from "@/ossg/server/services/caseRules";
 import { locate, pathOf } from "@/ossg/server/services/parcels";
+import { readTitleBlock } from "@/ossg/server/services/planName";
 import { findNearbyPillars } from "@/ossg/server/services/registerService";
 import { getSetting } from "@/ossg/server/services/settingsService";
 
 export type TableInput = { crs: CrsCode; rows: PillarRow[] };
 
+/** The name and the plan number are read from the PDF when it is added; both may be typed. */
 export type NewRevocationInput = TableInput & {
-  nameOnPlan: string;
+  nameOnPlan?: string;
   location?: string;
   planNumber?: string;
 };
@@ -124,7 +127,7 @@ export async function flagsFor(
       easting: p.easting,
       northing: p.northing,
       crs: p.crs,
-      where: `plan ${p.case.planNumber ?? p.case.nameOnPlan}`,
+      where: `plan ${p.case.planNumber ?? (p.case.nameOnPlan || NAME_NOT_READ)}`,
     })),
   ];
   return pillarFlags(rows, crs, known, tolerance);
@@ -281,7 +284,7 @@ export async function createRevocation(
         service: "REVOCATION",
         stage: "REVOCATION_1",
         stateId: area.stateId,
-        nameOnPlan: input.nameOnPlan,
+        nameOnPlan: input.nameOnPlan?.trim() ?? "",
         location: input.location || null,
         areaId: area.id,
         crs: input.crs,
@@ -311,7 +314,7 @@ export async function createRevocation(
       entityId: created.id,
       after: {
         service: "REVOCATION",
-        nameOnPlan: input.nameOnPlan,
+        nameOnPlan: input.nameOnPlan?.trim() ?? "",
         planNumber,
         areaId: area.id,
       },
@@ -416,8 +419,9 @@ export async function changePlanNumber(
 }
 
 /**
- * Fills an empty plan number from the drawing just uploaded. A drawing that
- * cannot be read leaves it for the officer to type.
+ * Fills an empty plan number from the drawing just uploaded, as written after
+ * "PLAN NO". Where the drawing does not show it plainly, the AI reader is asked if
+ * the host has one. A drawing that cannot be read leaves it for the officer to type.
  */
 export async function readPlanNumber(
   actor: OssgActor,
@@ -430,8 +434,8 @@ export async function readPlanNumber(
 
   let planNumber: string | null = null;
   try {
-    const { allText } = await extractPdfTextAndItems(Buffer.from(pdf));
-    planNumber = await aiPlanNumber(allText);
+    const title = await readTitleBlock(pdf);
+    planNumber = title.planNumber ?? (await aiPlanNumber(title.text));
   } catch {
     return;
   }

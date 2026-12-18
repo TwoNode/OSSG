@@ -264,12 +264,18 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
   });
 
   /** A drawing of the 20 m by 30 m plot at (540000, 720000), made as CAD would: with text. */
-  const drawing = async (lines: string[]) => {
+  const drawing = async (lines: string[], owner?: string) => {
     const { PDFDocument } = await import("@napi-rs/canvas");
     const pdf = new PDFDocument();
     const page = pdf.beginPage(600, 800);
     page.font = "12px sans-serif";
     lines.forEach((line, i) => page.fillText(line, 40, 40 + i * 24));
+    // The Office's drawings: the owner on a line of their own, in larger type,
+    // just under the PLAN NO line.
+    if (owner) {
+      page.font = "16px sans-serif";
+      page.fillText(owner, 60, 54);
+    }
     pdf.endPage();
     return pdf.close();
   };
@@ -792,6 +798,22 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
       expect(
         await submission.submitPlan(north, saved.id, before.version)
       ).toMatchObject({ sent: true });
+    });
+
+    it("is read by position when the drawing has no wording round it", async () => {
+      const saved = await bare();
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing(
+          good(saved.planNumber!, labels(saved)),
+          "MR . TEST OWNERONE"
+        )
+      );
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("MR . TEST OWNERONE");
+      expect(plan.events.map((e) => e.action)).toContain("NAME_READ");
     });
 
     it("is typed by the officer when the PDF does not give it", async () => {

@@ -11,13 +11,13 @@ public page and the map work the same way.
 
 ## Stages
 
-| Stage                     | Who                   | May do                                                                   |
-| :------------------------ | :-------------------- | :----------------------------------------------------------------------- |
-| With Revocation Officer 1 | Officer 1 of the area | Enter and change the pillar table, plan number, upload CAD and PDF, send |
-| With Revocation Officer 2 | Officer 2 of the area | Approve, or return to Officer 1                                          |
-| With Director Cadastral   | Director Cadastral    | Approve, or return to Officer 2                                          |
-| With Surveyor General     | Surveyor General      | Sign, or return to any earlier stage                                     |
-| Signed                    | nobody                | Officer 2, Director and Surveyor General download it                     |
+| Stage                     | Who                   | May do                                                                                        |
+| :------------------------ | :-------------------- | :-------------------------------------------------------------------------------------------- |
+| With Revocation Officer 1 | Officer 1 of the area | Enter and change the pillar table, correct the name and plan number, upload CAD and PDF, send |
+| With Revocation Officer 2 | Officer 2 of the area | Approve, or return to Officer 1                                                               |
+| With Director Cadastral   | Director Cadastral    | Approve, or return to Officer 2                                                               |
+| With Surveyor General     | Surveyor General      | Sign, or return to any earlier stage                                                          |
+| Signed                    | nobody                | Officer 2, Director and Surveyor General download it                                          |
 
 A returned plan passes every later stage again.
 
@@ -44,13 +44,24 @@ every other Revocation plan, and nothing is merged or changed:
 The tolerance is the pillar matching setting. Coordinates are compared only within
 one coordinate system. Flags are worked out each time the plan is opened.
 
-## The plan number and the drawing
+## The name, the plan number and the drawing
 
-- The plan number is read from the PDF by the AI service if none was typed.
-  Officer 1 can correct it while the plan is with them. A plan cannot be sent on
-  without one.
-- The drawing check compares the shape only (reference coordinate, bearings,
-  distances, area). The plan number and pillar numbers are not looked for.
+- The new-plan page asks only for the pillar table. The **name** and the **plan
+  number** are read from the PDF when Officer 1 adds it, as written on the drawing:
+  the owners' names stand on lines of their own, in larger type, under the line
+  `PLAN NO: …`, and the number is what that line carries (spaces round a "/" are
+  closed: `LS / D / RG / LA 538` becomes `LS/D/RG/LA 538`). Two owners are joined
+  with " & ". Where the drawing does not show the number plainly, the AI service
+  is asked if the host has one.
+- Nothing is guessed. Where a value cannot be read, Officer 1 types it on the
+  plan's screen while the plan is with them. A name or number already there is
+  never replaced by a later PDF. A plan cannot be sent on without a name and a
+  number. Location is not asked for.
+- The drawing check compares the shape (reference coordinate, bearings, distances,
+  area) and **the pillar numbers**, as Regularization does, including a short
+  number under a prefix note (see [Regularization](regularization.md)). The plan
+  number is **not** checked: it comes from the drawing, so there is nothing to
+  check it against.
 
 ## Choices made where the plan was silent
 
