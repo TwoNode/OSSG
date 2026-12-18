@@ -620,7 +620,8 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
       for (let i = 0; i < data.length; i += 4) if (data[i] < 110) count++;
       return count;
     };
-    expect(dark(72)).toBeGreaterThan(150);
+    // The serif strokes are thinner than the plain face first used here.
+    expect(dark(72)).toBeGreaterThan(80);
     expect(dark(5)).toBeLessThan(dark(72) / 5);
   });
 

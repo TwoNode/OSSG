@@ -90,9 +90,12 @@ async function confirmPassword(officerId: string, password: string) {
 }
 
 /**
- * The plain typeface the lines under the signature are written in: Liberation Sans,
- * which the host already ships for reading drawings (public/pdfjs/standard_fonts, and
- * next.config.mjs names that folder for the signing route). Registered once.
+ * The typeface the lines under the signature are written in: Liberation Serif, the
+ * licence-free twin of Times New Roman (same letter widths, so a line takes the same
+ * room). Times New Roman itself is Microsoft's and cannot be shipped. The files sit
+ * beside the fonts the host already ships for reading drawings
+ * (public/pdfjs/standard_fonts), a folder next.config.mjs names for the signing
+ * route. Registered once.
  */
 const FONT_FOLDER = path.join(
   process.cwd(),
@@ -106,12 +109,12 @@ function registerFonts(fonts: {
 }) {
   if (fontsRegistered) return;
   fonts.registerFromPath(
-    path.join(FONT_FOLDER, "LiberationSans-Regular.ttf"),
-    "OssgSans"
+    path.join(FONT_FOLDER, "LiberationSerif-Regular.ttf"),
+    "OssgSerif"
   );
   fonts.registerFromPath(
-    path.join(FONT_FOLDER, "LiberationSans-Bold.ttf"),
-    "OssgSansBold"
+    path.join(FONT_FOLDER, "LiberationSerif-Bold.ttf"),
+    "OssgSerifBold"
   );
   fontsRegistered = true;
 }
@@ -151,7 +154,7 @@ async function stamp(
 
   // Name, designation, state and date, under the signature.
   const font = (px: number, bold: boolean) =>
-    `${px}px ${bold ? "OssgSansBold" : "OssgSans"}, sans-serif`;
+    `${px}px ${bold ? "OssgSerifBold" : "OssgSerif"}, "Times New Roman", serif`;
   const written = placeSignatureText(
     canvas,
     signatureRegion(canvas, placement),
