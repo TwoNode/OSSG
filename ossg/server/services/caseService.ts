@@ -297,6 +297,15 @@ async function waitingFor(actor: OssgActor, service: CaseService) {
   return { service, OR: queues };
 }
 
+/** How many plans of a service wait for this officer: the total of their "Waiting for me" list. */
+export async function countWaiting(
+  actor: OssgActor,
+  service: CaseService
+): Promise<number> {
+  if (!mayOpen(actor.roles, service)) return 0;
+  return prisma.ossgCase.count({ where: await waitingFor(actor, service) });
+}
+
 export async function listCases(
   actor: OssgActor,
   queue: "waiting" | "all",

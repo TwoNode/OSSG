@@ -90,8 +90,9 @@ is accepted short; without the note the full number is needed
   State") and the date written as "December 11, 2026" (by the clock in Lagos). The
   lines share one left edge and the block sits in the middle of the signature's
   box. The size follows the box and is reduced so the longest line fits its width
-  and the last line ends above the foot of the sheet; the writing is plain (Liberation
-  Sans), the name in bold.
+  and the last line ends above the foot of the sheet. The writing is in Liberation
+  Serif, the licence-free twin of Times New Roman (same letter widths; Times New
+  Roman itself cannot be shipped with the platform), the name in bold.
 - Recorded with it: the name and designation that day, the time, and the SHA-256
   of the signature image, the source drawing and the signed file. The date printed
   and the time recorded are the same moment.
