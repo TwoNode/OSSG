@@ -45,6 +45,7 @@ describe.skipIf(!url)("OSSG Revocation", () => {
   let signing: typeof import("@/ossg/server/services/signingService");
   let signatures: typeof import("@/ossg/server/services/signatureService");
   let maps: typeof import("@/ossg/server/services/mapService");
+  let changeNameOnPlan: typeof import("@/ossg/server/services/planName").changeNameOnPlan;
 
   type Actor = Parameters<typeof cases.getCase>[0];
   let first: Actor;
@@ -85,23 +86,44 @@ describe.skipIf(!url)("OSSG Revocation", () => {
       northing,
     }));
 
+  /** A plan as the screen makes it: no name, no plan number unless one is given. */
   const create = (actor: Actor, table = rows(), planNumber?: string) =>
     revocation.createRevocation(actor, {
       crs: "EPSG:26331",
       rows: table,
-      nameOnPlan: "R. Client",
       planNumber,
     });
 
   const version = async (id: string) =>
     (await prisma.ossgCase.findUniqueOrThrow({ where: { id } })).version;
 
-  const drawing = async () => {
+  type Drawn = {
+    /** The pillar numbers written on the drawing. */
+    pillars?: string[];
+    /** The title block, laid out the way the Office's drawings are. */
+    planNumber?: string;
+    owners?: string[];
+    /** Anything else written on the drawing (a note). */
+    notes?: string[];
+  };
+
+  const drawing = async ({
+    pillars = ["OFF1", "OFF2", "OFF3", "OFF4"],
+    planNumber,
+    owners = [],
+    notes = [],
+  }: Drawn = {}) => {
     const { PDFDocument } = await import("@napi-rs/canvas");
     const pdf = new PDFDocument();
     const page = pdf.beginPage(600, 800);
+    // The plan number line, then each owner on a line of their own in larger type.
+    if (planNumber !== undefined) {
+      page.font = "10px sans-serif";
+      page.fillText(`PLAN NO: ${planNumber}`, 40, 30);
+    }
+    page.font = "14px sans-serif";
+    owners.forEach((owner, i) => page.fillText(owner, 60, 60 + i * 28));
     page.font = "12px sans-serif";
-    // No plan number or pillar numbers: Revocation checks the shape only.
     [
       "540000.000mE",
       "720000.000mN",
@@ -110,7 +132,9 @@ describe.skipIf(!url)("OSSG Revocation", () => {
       "270\u00b0 00' 20.00 m",
       "180\u00b0 00' 30.00 m",
       "AREA: 600.000 SQ.M",
-    ].forEach((line, i) => page.fillText(line, 40, 40 + i * 24));
+      ...pillars,
+      ...notes,
+    ].forEach((line, i) => page.fillText(line, 40, 160 + i * 24));
     pdf.endPage();
     return pdf.close();
   };
@@ -131,10 +155,20 @@ describe.skipIf(!url)("OSSG Revocation", () => {
     return documents.finishUpload(actor, caseId, { kind, fileName, uploadKey });
   };
 
-  const prepared = async (planNumber: string | undefined = "REV/7") => {
+  const prepared = async (
+    planNumber: string | undefined = "REV/7",
+    drawn: Drawn = {}
+  ) => {
     const saved = await create(first, rows(), planNumber);
     await upload(first, saved.id, "CAD", Buffer.from("0\nSECTION"));
-    await upload(first, saved.id, "PDF", await drawing());
+    await upload(first, saved.id, "PDF", await drawing(drawn));
+    // Where the drawing gives no name, the officer types it.
+    if (!(await cases.getCase(first, saved.id)).nameOnPlan) {
+      await changeNameOnPlan(first, saved.id, {
+        nameOnPlan: "R. Client",
+        version: await version(saved.id),
+      });
+    }
     return saved.id;
   };
 
@@ -147,6 +181,7 @@ describe.skipIf(!url)("OSSG Revocation", () => {
     signing = await import("@/ossg/server/services/signingService");
     signatures = await import("@/ossg/server/services/signatureService");
     maps = await import("@/ossg/server/services/mapService");
+    ({ changeNameOnPlan } = await import("@/ossg/server/services/planName"));
     const { utmToLonLat } = await import("@/lib/geo/crs");
 
     await prisma.$executeRawUnsafe(
@@ -289,12 +324,54 @@ describe.skipIf(!url)("OSSG Revocation", () => {
     expect(preview.rows.map((r) => r.label)).toEqual(["X1", "X2", "X3"]);
   });
 
-  it("reads the plan number from the PDF only when none was typed", async () => {
-    ai.planNumber = "AI/2";
-    const id = await prepared("");
-    expect((await cases.getCase(first, id)).planNumber).toBe("AI/2");
-    const typed = await prepared("REV/7");
+  it("is made without a name or a plan number, and holds the plan back until both are read", async () => {
+    const saved = await create(first);
+    const plan = await cases.getCase(first, saved.id);
+    expect(plan).toMatchObject({
+      nameOnPlan: "",
+      planNumber: null,
+      can: { changeName: true },
+    });
+    await upload(first, saved.id, "CAD", Buffer.from("0\nSECTION"));
+    await upload(first, saved.id, "PDF", await drawing());
+    await expect(
+      submission.submitPlan(first, saved.id, await version(saved.id))
+    ).rejects.toThrow(/plan number|name on the plan/);
+  });
+
+  it("reads the name and the plan number from the PDF, as written", async () => {
+    const id = await prepared("", {
+      planNumber: "LS / D / RG / LA 538",
+      owners: ["MR TEST OWNERONE", "MRS TEST OWNERTWO"],
+    });
+    const plan = await cases.getCase(first, id);
+    expect(plan.planNumber).toBe("LS/D/RG/LA 538");
+    expect(plan.nameOnPlan).toBe("MR TEST OWNERONE & MRS TEST OWNERTWO");
+    expect(plan.events.map((e) => e.action)).toEqual(
+      expect.arrayContaining(["NAME_READ", "PLAN_NUMBER_READ"])
+    );
+    expect(await submission.submitPlan(first, id, plan.version)).toMatchObject({
+      sent: true,
+      verification: { status: "PASSED" },
+    });
+  });
+
+  it("reads the plan number only when none was typed, and the AI only where the drawing does not show it", async () => {
+    const typed = await prepared("REV/7", {
+      planNumber: "OTHER/1",
+      owners: ["MR TEST OWNERONE"],
+    });
     expect((await cases.getCase(first, typed)).planNumber).toBe("REV/7");
+
+    ai.planNumber = "AI/2";
+    const asked = await prepared("");
+    expect((await cases.getCase(first, asked)).planNumber).toBe("AI/2");
+
+    const shown = await prepared("", {
+      planNumber: "LS/D/RV/3",
+      owners: ["MR TEST OWNERONE"],
+    });
+    expect((await cases.getCase(first, shown)).planNumber).toBe("LS/D/RV/3");
   });
 
   it("does not send a plan on without its number", async () => {
@@ -309,6 +386,71 @@ describe.skipIf(!url)("OSSG Revocation", () => {
     expect(
       await submission.submitPlan(first, id, await version(id))
     ).toMatchObject({ sent: true, verification: { status: "PASSED" } });
+  });
+
+  it("lets the officer holding a plan correct its name, and no one else", async () => {
+    const id = await prepared();
+    await expect(
+      changeNameOnPlan(second, id, {
+        nameOnPlan: "X",
+        version: await version(id),
+      })
+    ).rejects.toThrow(/not with you/);
+    await changeNameOnPlan(first, id, {
+      nameOnPlan: "  Corrected Name ",
+      version: await version(id),
+    });
+    expect((await cases.getCase(first, id)).nameOnPlan).toBe("Corrected Name");
+  });
+
+  it("checks the pillar numbers on the drawing, and not the plan number", async () => {
+    // The plan number REV/7 is nowhere on the drawing: nothing to check it against.
+    const ok = await prepared("REV/7");
+    expect(
+      await submission.submitPlan(first, ok, await version(ok))
+    ).toMatchObject({ sent: true, verification: { status: "PASSED" } });
+
+    const short = await prepared("REV/8", { pillars: ["OFF1", "OFF2"] });
+    const result = await submission.submitPlan(
+      first,
+      short,
+      await version(short)
+    );
+    expect(result).toMatchObject({
+      sent: false,
+      verification: { status: "FAILED" },
+    });
+    expect(JSON.stringify(result.verification)).toContain("OFF3, OFF4");
+  });
+
+  it("accepts a short pillar number only when a note says what it is prefixed with", async () => {
+    const note = ['ALL "RG" PILLARS ARE PREFIXED "PB"'];
+    const written = ["RG1", "PBRG2", "RG3", "RG4"];
+    const make = async (notes: string[], planNumber: string) => {
+      const saved = await create(first, rows("PBRG"), planNumber);
+      await upload(first, saved.id, "CAD", Buffer.from("0\nSECTION"));
+      await upload(
+        first,
+        saved.id,
+        "PDF",
+        await drawing({ pillars: written, notes })
+      );
+      await changeNameOnPlan(first, saved.id, {
+        nameOnPlan: "R. Client",
+        version: await version(saved.id),
+      });
+      return saved.id;
+    };
+
+    const withNote = await make(note, "REV/10");
+    expect(
+      await submission.submitPlan(first, withNote, await version(withNote))
+    ).toMatchObject({ sent: true, verification: { status: "PASSED" } });
+
+    const without = await make([], "REV/11");
+    expect(
+      await submission.submitPlan(first, without, await version(without))
+    ).toMatchObject({ sent: false, verification: { status: "FAILED" } });
   });
 
   it("goes through the four stages, returns, and is signed", async () => {

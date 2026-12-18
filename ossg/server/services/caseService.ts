@@ -402,7 +402,7 @@ export async function getCase(
     can: {
       changeCoordinates: theirs && first,
       changePlanNumber: theirs && first && service === "REVOCATION",
-      changeName: theirs && first && service === "REGULARIZATION",
+      changeName: theirs && first,
       upload: theirs && UPLOAD_STAGES[service].includes(stage),
       submit: theirs && first,
       approve: theirs && !first && !signing,

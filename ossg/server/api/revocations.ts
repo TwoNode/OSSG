@@ -8,7 +8,7 @@ const schema = z
   .object({
     crs: crsField,
     rows: rowsField,
-    nameOnPlan: z.string().trim().min(1).max(200),
+    nameOnPlan: z.string().trim().max(200).optional(),
     location: z.string().trim().max(300).optional(),
     planNumber: planNumberField.optional(),
     /** The officer has read the table and says it is right. */

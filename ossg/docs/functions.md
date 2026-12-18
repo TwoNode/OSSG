@@ -17,7 +17,8 @@
 | `geometry.ts`           | `parseCoordinates`, `ringProblems`, `ringArea`                                                                                                                         | Reads and checks a parcel                                                                           |
 | `cases.ts`              | stages, `responsibleOfficer`, view types                                                                                                                               | Who may act on a plan                                                                               |
 | `documents.ts`          | `DOCUMENT_RULES`, `RECEIPT_RULE`, `ruleProblem`, `ruleMatches`                                                                                                         | Which files are taken                                                                               |
-| `verification.ts`       | `hasReadableText`, `missingNumbers`                                                                                                                                    | Reading a drawing's numbers                                                                         |
+| `planName.ts`           | `nameFromDrawingText`, `titleBlockFromLayout`, `NAME_NOT_READ`, type `DrawingItem`                                                                                     | The owners' names and the plan number a drawing's title block carries (by wording or by position)   |
+| `verification.ts`       | `hasReadableText`, `missingNumbers`, `prefixNotes`                                                                                                                     | Reading a drawing's numbers, and the note that short pillar numbers are prefixed                    |
 | `clearance.ts`          | `mayClearDirectly`, `missingForApproval`, view types                                                                                                                   | The direct Clearance's rules                                                                        |
 | `linkBack.ts`           | `normalizePlanNumber`, `surconKey`, `notLinked`, `LINK_MESSAGES`                                                                                                       | Rules and messages of link-back                                                                     |
 | `surfboardClearance.ts` | `planProblems`, `layoutProblems`, `applicationFees`, `topUpDue`, `approvalRefusal`, `lockRefuses`, `submissionBlockers`, `mayReviewApplications`, `maySeeClearanceMap` | Rules of a Clearance applied for through Surfboard; who works the applications and who sees the map |
@@ -52,8 +53,8 @@
 | `services/counters.ts`             | `lockRegister`, `nextCounter`, `saveCounter`, `assertStartsNotIssued`, `findHomeState`                              | Keeps numbers unique                             |
 | `services/registerViews.ts`        | `registerSummary`, `listPillars`, `listPlanNumbers`                                                                 | What the Register screen reads                   |
 | `services/caseService.ts`          | `previewCase`, `createCase`, `changeCoordinates`, `listCases`, `getCase`                                            | Plans of both services                           |
-| `services/planName.ts`             | `readNameOnPlan`, `changeNameOnPlan`                                                                                | A Regularization plan's name, read from its PDF  |
-| `services/revocationService.ts`    | `previewTable`, `createRevocation`, `changeTable`, `changePlanNumber`, `flagsFor`                                   | Revocation Officer 1’s plan                      |
+| `services/planName.ts`             | `readTitleBlock`, `readNameOnPlan`, `changeNameOnPlan`                                                              | A plan's name, read from its PDF (both services) |
+| `services/revocationService.ts`    | `previewTable`, `createRevocation`, `changeTable`, `changePlanNumber`, `readPlanNumber`, `flagsFor`                 | Revocation Officer 1’s plan                      |
 | `services/caseRules.ts`            | `holds`, `findCase`, `findForUpload`                                                                                | Who may act on a plan now                        |
 | `services/uploads.ts`              | `openUpload`, `takeUpload`                                                                                          | Taking and checking a file from the browser      |
 | `services/parcels.ts`              | `readCorners`, `locate`, `pathOf`, `matchPreview`                                                                   | From typed coordinates to a parcel               |
@@ -112,4 +113,5 @@ To tell an officer about a change (such as a plan waiting for them), call
 
 ## `host/`
 
-Adapters only; see the table in [`../README.md`](../README.md).
+Adapters only; see the table in [`../README.md`](../README.md). `pdfLayout.ts` gives
+`firstPageLayout`, the text of a drawing's first page with where each piece stands.
