@@ -25,6 +25,7 @@ import { WaitingContext, useWaitingLoader } from "@/ossg/web/waiting";
 import { signOut } from "@/ossg/web/signOut";
 import { OssgHeader } from "@/ossg/web/components/header/OssgHeader";
 import { ToastProvider } from "@/ossg/web/components/Toast";
+import { SidebarBackdrop } from "@/ossg/web/components/SidebarBackdrop";
 
 const { colors } = OSSG_CONFIG;
 const SIDEBAR_WIDTH = " lg:w-[284px] ";
@@ -92,11 +93,7 @@ export function OssgShell({ children }: { children: React.ReactNode }) {
         <ToastProvider>
           <div className="flex h-screen max-h-screen w-screen max-w-screen overflow-hidden print:block print:h-auto print:max-h-none print:w-auto print:overflow-visible">
             {sidebar.isOpen && (
-              <div
-                className="fixed inset-0 z-50 bg-black/20 backdrop-blur-xs transition-opacity duration-300 lg:hidden"
-                onClick={() => sidebar.toggleOpen()}
-                aria-label="Close sidebar"
-              />
+              <SidebarBackdrop onClose={() => sidebar.toggleOpen()} />
             )}
             <div
               className={
