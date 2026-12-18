@@ -453,6 +453,22 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
     expect((await detail(id)).chartingSkipped).toBe(true);
   });
 
+  it("counts the applications whose turn it is for each officer", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    // Charting goes first. The Clearance Officer waits for it, unless they hold
+    // the direct route; the Super Admin has no turn.
+    expect(await review.applicationsWaitingFor(charting)).toBe(1);
+    expect(await review.applicationsWaitingFor(clearing)).toBe(0);
+    expect(await review.applicationsWaitingFor(direct1)).toBe(1);
+    expect(await review.applicationsWaitingFor(admin)).toBe(0);
+
+    const view = await detail(id);
+    await review.approveApplication(charting, id, { version: view.version });
+    expect(await review.applicationsWaitingFor(charting)).toBe(0);
+    expect(await review.applicationsWaitingFor(clearing)).toBe(1);
+  });
+
   it("stops at a query, and an answer sends it back for both approvals", async () => {
     const a = await makePlan("AP/1", 540000);
     const { id } = await submit([a]);
