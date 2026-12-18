@@ -38,6 +38,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
   let signatures: typeof import("@/ossg/server/services/signatureService");
   let settings: typeof import("@/ossg/server/services/settingsService");
   let maps: typeof import("@/ossg/server/services/mapService");
+  let waiting: typeof import("@/ossg/server/services/waitingService");
 
   type Actor = Parameters<typeof cases.createCase>[0];
   let north: Actor;
@@ -92,6 +93,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     signatures = await import("@/ossg/server/services/signatureService");
     settings = await import("@/ossg/server/services/settingsService");
     maps = await import("@/ossg/server/services/mapService");
+    waiting = await import("@/ossg/server/services/waitingService");
     const { utmToLonLat } = await import("@/lib/geo/crs");
 
     await prisma.$executeRawUnsafe(
@@ -245,6 +247,20 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect((await cases.listCases(north, "waiting", 1)).total).toBe(1);
     expect((await cases.listCases(south, "waiting", 1)).total).toBe(0);
     expect((await cases.listCases(south, "all", 1)).total).toBe(1);
+  });
+
+  it("counts what waits for an officer, the same figure as the list", async () => {
+    await create(north, plot(540000, 720000));
+    const none = { regularization: 0, revocation: 0, clearanceApplications: 0 };
+    expect(await waiting.waitingCounts(north)).toEqual({
+      ...none,
+      regularization: 1,
+    });
+    expect((await cases.listCases(north, "waiting", 1)).total).toBe(1);
+    // Another area, and an officer of no service, have nothing waiting.
+    expect(await waiting.waitingCounts(south)).toEqual(none);
+    const nobody = await officer("Nobody", null, "CLEARANCE_CHARTING");
+    expect(await waiting.waitingCounts(nobody)).toEqual(none);
   });
 
   /** A drawing of the 20 m by 30 m plot at (540000, 720000), made as CAD would: with text. */

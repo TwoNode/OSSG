@@ -21,6 +21,7 @@ import { ossgFetch } from "@/ossg/web/apiClient";
 import { useIsDesktop } from "@/ossg/web/useIsDesktop";
 import { MeContext } from "@/ossg/web/session";
 import { navPages } from "@/ossg/web/nav";
+import { WaitingContext, useWaitingLoader } from "@/ossg/web/waiting";
 import { signOut } from "@/ossg/web/signOut";
 import { OssgHeader } from "@/ossg/web/components/header/OssgHeader";
 
@@ -40,6 +41,7 @@ export function OssgShell({ children }: { children: React.ReactNode }) {
   const isDesktop = useIsDesktop();
   const [me, setMe] = useState<Me | null>(null);
   useNativeAuthRefresh(Platform.OSSG);
+  const waiting = useWaitingLoader(me !== null);
 
   useEffect(() => {
     ossgFetch<Me>("/me")
@@ -62,7 +64,7 @@ export function OssgShell({ children }: { children: React.ReactNode }) {
     : me.roles.map((r) => OSSG_ROLE_LABELS[r]).join(", ") || "Officer";
 
   const items: MenuItem[] = [
-    ...navPages(me),
+    ...navPages(me, waiting),
     {
       element: (
         <ConfirmedLogoutLink
@@ -85,44 +87,46 @@ export function OssgShell({ children }: { children: React.ReactNode }) {
 
   return (
     <MeContext.Provider value={me}>
-      <div className="flex h-screen max-h-screen w-screen max-w-screen overflow-hidden print:block print:h-auto print:max-h-none print:w-auto print:overflow-visible">
-        {sidebar.isOpen && (
+      <WaitingContext.Provider value={waiting}>
+        <div className="flex h-screen max-h-screen w-screen max-w-screen overflow-hidden print:block print:h-auto print:max-h-none print:w-auto print:overflow-visible">
+          {sidebar.isOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-black/20 backdrop-blur-xs transition-opacity duration-300 lg:hidden"
+              onClick={() => sidebar.toggleOpen()}
+              aria-label="Close sidebar"
+            />
+          )}
           <div
-            className="fixed inset-0 z-50 bg-black/20 backdrop-blur-xs transition-opacity duration-300 lg:hidden"
-            onClick={() => sidebar.toggleOpen()}
-            aria-label="Close sidebar"
-          />
-        )}
-        <div
-          className={
-            (isDesktop && sidebar.isRailCollapsed
-              ? RAIL_WIDTH_CLASS
-              : SIDEBAR_WIDTH) +
-            " relative h-full shrink-0 transition-[width] duration-300 ease-in-out print:hidden"
-          }
-        >
-          <Sidebar
-            items={items}
-            userName={name}
-            userRole={roleLabel}
-            sideBarWidthClass={SIDEBAR_WIDTH}
-            title={OSSG_CONFIG.name}
-            logoSrc={OSSG_CONFIG.logoPath}
-            enableRailCollapse={isDesktop}
-            railBackground={RAIL}
-            toggleColor={colors.green}
-          />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-          <OssgHeader
-            roleLabel={roleLabel}
-            onMenu={() => sidebar.toggleOpen()}
-          />
-          <div className="relative flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 print:overflow-visible print:p-0">
-            <div className="mx-auto max-w-400">{children}</div>
+            className={
+              (isDesktop && sidebar.isRailCollapsed
+                ? RAIL_WIDTH_CLASS
+                : SIDEBAR_WIDTH) +
+              " relative h-full shrink-0 transition-[width] duration-300 ease-in-out print:hidden"
+            }
+          >
+            <Sidebar
+              items={items}
+              userName={name}
+              userRole={roleLabel}
+              sideBarWidthClass={SIDEBAR_WIDTH}
+              title={OSSG_CONFIG.name}
+              logoSrc={OSSG_CONFIG.logoPath}
+              enableRailCollapse={isDesktop}
+              railBackground={RAIL}
+              toggleColor={colors.green}
+            />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+            <OssgHeader
+              roleLabel={roleLabel}
+              onMenu={() => sidebar.toggleOpen()}
+            />
+            <div className="relative flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 print:overflow-visible print:p-0">
+              <div className="mx-auto max-w-400">{children}</div>
+            </div>
           </div>
         </div>
-      </div>
+      </WaitingContext.Provider>
     </MeContext.Provider>
   );
 }
