@@ -131,9 +131,12 @@ A search for imports will not find these.
 - **Headers.** `next.config.mjs` sends `X-Robots-Tag: noindex` on every path.
 - **File storage.** `host/storage.ts` talks to S3 with the SDK, using `AWS_REGION`,
   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_BUCKET_NAME`. Keys start
-  `ossg/`. The browser uploads straight to the bucket, so its CORS rules must
-  allow `PUT` from the site. `OSSG_S3_ENDPOINT` is only for a stand-in on a
-  developer's machine.
+  `ossg/` and are kept so in the database. `OSSG_S3_PREFIX` (for example
+  `ossg-staging`) swaps that first part for another folder at the bucket, so two
+  installations can share one bucket and one key; only `host/storage.ts` knows
+  (`domain/storageKeys.ts` holds the rule). The browser uploads straight to the
+  bucket, so its CORS rules must allow `PUT` from the site. `OSSG_S3_ENDPOINT` is
+  only for a stand-in on a developer's machine.
 - **Public address.** `/verify/{id}` is printed in the QR code of signed plans and
   must keep working. Its map loads tiles from Google and OpenStreetMap
   ([`docs/map-viewer.md`](docs/map-viewer.md)).
