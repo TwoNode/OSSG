@@ -232,6 +232,42 @@ transaction as the change. An officer who is switched off is not told. The bell
 looks again on each page, when the tab is reopened and once a minute. Messages
 are not deleted.
 
+## Lists, grids, search and pages
+
+Every table of records (Regularization and Revocation plans, Direct Clearance,
+Clearance applications, Officers, the Register's pillars and plan numbers,
+Notifications, the Audit log) is built from the same pieces in
+`web/components/collection/`, so they look and work alike.
+
+- **List first.** A table opens as a list. The switch at the right of the bar
+  changes it to a grid of cards, and the choice is **kept in this browser for that
+  page and that table**: Regularization's plans can be a grid while Revocation's stay
+  a list, and the Register's Pillars and Plan numbers each remember their own. Where
+  it is kept: `localStorage`, key `ossg:view:<page>:<table>` (`viewMode.ts`). A
+  browser that will not store it simply opens the list each time.
+- **Search and filters.** A search box (it waits for a pause in typing), and
+  where it helps one filter or more: Stage on plans, Status on Direct Clearance,
+  Role and Status on Officers, Series on pillars, Record on the Audit log. What is
+  switched on shows underneath as a chip with a button to take it off, and
+  **Clear all**. The choices are kept in the address, so a filtered list can be
+  bookmarked or sent.
+- **Pages.** Under each table: "Showing 21 to 40 of 134", Previous, the page
+  numbers (the first, the last and those beside the current page) and Next.
+- **Where the work is done.** Plans, Clearances, applications and the Audit log are
+  searched and filtered in the database, so a page and its total always agree. The
+  officers' list is loaded whole (it is short) and filtered in the browser.
+  A search only ever narrows what the officer may already see: on "Waiting for me" it
+  cannot reach plans that are not theirs, and another officer's Clearance draft
+  never appears. `%` and `_` in the search are ordinary characters.
+
+| Route                 | Added parameters                                                            |
+| :-------------------- | :-------------------------------------------------------------------------- |
+| `cases`               | `q` (plan number, name on the plan, area), `stage`                          |
+| `clearances`          | `q` (number, surveyor, company, SURCON number, a plan number), `status`     |
+| `surfboard-clearance` | `q` (as for `clearances`), next to `view`                                   |
+| `audit`               | `q` (action, record, officer's email), `entity`; the reply lists `entities` |
+| `notifications`       | `q` (title or text)                                                         |
+
 ## Regularization
 
 See [`regularization.md`](regularization.md). Screens: `/ossg/regularization`

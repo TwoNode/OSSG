@@ -32,6 +32,7 @@ import {
 } from "@/ossg/server/services/caseRules";
 import { lastVerification } from "@/ossg/server/services/caseVerification";
 import { listRowsFor } from "@/ossg/server/services/caseListing";
+import { caseNarrowing } from "@/ossg/server/services/listFilters";
 import { areasOf, officerFor } from "@/ossg/server/services/caseAccess";
 import { flagsFor } from "@/ossg/server/services/revocationService";
 import { issuePlanNumber } from "@/ossg/server/services/planNumberService";
@@ -313,11 +314,17 @@ export async function listCases(
   actor: OssgActor,
   queue: "waiting" | "all",
   page: number,
-  service: CaseService = "REGULARIZATION"
+  service: CaseService = "REGULARIZATION",
+  filter: { q?: string; stage?: CaseStage } = {}
 ): Promise<CasePage> {
   if (!mayOpen(actor.roles, service)) throw new ForbiddenError();
-  const where =
-    queue === "waiting" ? await waitingFor(actor, service) : { service };
+  // The search narrows what this officer's queue holds; it never reaches past it.
+  const where: Prisma.OssgCaseWhereInput = {
+    AND: [
+      queue === "waiting" ? await waitingFor(actor, service) : { service },
+      ...caseNarrowing(filter),
+    ],
+  };
   const [rows, total] = await Promise.all([
     prisma.ossgCase.findMany({
       where,

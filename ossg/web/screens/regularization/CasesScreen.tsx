@@ -3,9 +3,12 @@
 import { NAME_NOT_READ } from "@/ossg/domain/planName";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
-import { Button, Card } from "@/ossg/host/web/ui";
+import { Button } from "@/ossg/host/web/ui";
 import {
+  FLOWS,
   SERVICE_PATHS,
+  STAGE_LABELS,
+  type CaseListRow,
   type CasePage,
   type CaseService,
 } from "@/ossg/domain/cases";
@@ -19,7 +22,11 @@ import {
   type RowOutcome,
 } from "@/ossg/web/components/regularization/PlanRowActions";
 import { StageBadge } from "@/ossg/web/components/regularization/StageBadge";
+import { useDebouncedValue } from "@/ossg/web/useDebouncedValue";
 import { useLiveList } from "@/ossg/web/useLiveList";
+import { useViewMode } from "@/ossg/web/useViewMode";
+import { Collection } from "@/ossg/web/components/collection/Collection";
+import { CollectionToolbar } from "@/ossg/web/components/collection/CollectionToolbar";
 import { waitingMayHaveChanged } from "@/ossg/web/waiting";
 import { Notice, PageHeading, Pager } from "@/ossg/web/components/ui";
 
@@ -89,19 +96,26 @@ function List({ service }: { service: CaseService }) {
   const [params, setParams] = useUrlSearch();
   const queue: Queue = params.get("queue") === "all" ? "all" : "waiting";
   const page = Number(params.get("page")) || 1;
+  const q = params.get("q") ?? "";
+  const stage = FLOWS[service].find((s) => s === params.get("stage")) ?? "";
+  const asked = useDebouncedValue(q.trim());
+  const [view, setView] = useViewMode(service.toLowerCase(), "plans");
   const [outcome, setOutcome] = useState<RowOutcome>({});
 
   const {
     value: list,
     error,
     refresh,
-  } = useLiveList(
-    () =>
-      ossgFetch<CasePage>(
-        `/cases?service=${service}&queue=${queue}&page=${page}`
-      ),
-    `${service}:${queue}:${page}`
-  );
+  } = useLiveList(() => {
+    const query = new URLSearchParams({
+      service,
+      queue,
+      page: String(page),
+    });
+    if (asked) query.set("q", asked);
+    if (stage) query.set("stage", stage);
+    return ossgFetch<CasePage>(`/cases?${query}`);
+  }, `${service}:${queue}:${page}:${asked}:${stage}`);
 
   // The sidebar's counts follow whatever the list shows.
   const shown = list?.rows.map((r) => `${r.id}:${r.stage}:${r.version}`).join();
@@ -114,83 +128,137 @@ function List({ service }: { service: CaseService }) {
     waitingMayHaveChanged();
   };
 
+  const href = (row: CaseListRow) => `${SERVICE_PATHS[service]}/${row.id}`;
+  const actions = (row: CaseListRow) => (
+    <PlanRowActions
+      row={row}
+      service={service}
+      onOutcome={setOutcome}
+      onChanged={changed}
+    />
+  );
+
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-border p-0.5">
-          {(Object.keys(QUEUES) as Queue[]).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={queue === name}
-              onClick={() =>
-                setParams({
-                  queue: name === "waiting" ? null : name,
-                  page: null,
-                })
-              }
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${queue === name ? "bg-[#0F6B4F] text-white" : "text-muted-foreground hover:bg-muted"}`}
-            >
-              {QUEUES[name]}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Updates by itself every few seconds.
-        </p>
-      </div>
+      <CollectionToolbar
+        lead={
+          <div className="inline-flex rounded-lg border border-border p-0.5">
+            {(Object.keys(QUEUES) as Queue[]).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={queue === name}
+                onClick={() =>
+                  setParams({
+                    queue: name === "waiting" ? null : name,
+                    page: null,
+                  })
+                }
+                className={`rounded-md px-3 py-1.5 text-sm font-medium ${queue === name ? "bg-[#0F6B4F] text-white" : "text-muted-foreground hover:bg-muted"}`}
+              >
+                {QUEUES[name]}
+              </button>
+            ))}
+          </div>
+        }
+        search={{
+          value: q,
+          onChange: (value) => setParams({ q: value || null, page: null }),
+          label: "Search plans",
+          placeholder: "Search number, name or area",
+        }}
+        filters={[
+          {
+            id: "stage",
+            label: "Stage",
+            allLabel: "All stages",
+            value: stage,
+            options: FLOWS[service].map((s) => ({
+              value: s,
+              label: STAGE_LABELS[s],
+            })),
+            onChange: (value) =>
+              setParams({ stage: value || null, page: null }),
+          },
+        ]}
+        view={view}
+        onView={setView}
+        summary="Updates by itself every few seconds."
+      />
       {error && <Notice>{error}</Notice>}
       <div aria-live="polite">
         {outcome.error && <Notice>{outcome.error}</Notice>}
         {outcome.done && <Notice tone="success">{outcome.done}</Notice>}
       </div>
-      <Card>
-        {!list?.rows.length ? (
-          <p className="p-4 text-sm text-muted-foreground">
-            {!list
-              ? "Loading…"
-              : queue === "waiting"
-                ? "Nothing is waiting for you."
-                : "No plans yet."}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {list.rows.map((row) => {
-              const check = checkLabel(row);
-              return (
-                <li key={row.id}>
-                  <Link
-                    href={`${SERVICE_PATHS[service]}/${row.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 hover:bg-muted"
-                  >
-                    <span className="min-w-0">
-                      <span className="block break-all font-mono text-sm font-semibold">
-                        {row.planNumber ?? "No plan number"}
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {row.nameOnPlan || NAME_NOT_READ} · {row.areaName} ·{" "}
-                        {new Date(row.updatedAt).toLocaleDateString()}
-                      </span>
-                      <span
-                        className={`block text-xs ${CHECK_TONES[check.tone]}`}
-                      >
-                        {check.text}
-                      </span>
-                    </span>
-                    <StageBadge stage={row.stage} returned={row.returned} />
-                  </Link>
-                  <PlanRowActions
-                    row={row}
-                    service={service}
-                    onOutcome={setOutcome}
-                    onChanged={changed}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+      <Collection
+        rows={list?.rows}
+        view={view}
+        keyOf={(row) => row.id}
+        empty={
+          q || stage
+            ? "No plan matches that."
+            : queue === "waiting"
+              ? "Nothing is waiting for you."
+              : "No plans yet."
+        }
+        renderRow={(row) => {
+          const check = checkLabel(row);
+          return (
+            <>
+              <Link
+                href={href(row)}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 hover:bg-muted"
+              >
+                <span className="min-w-0">
+                  <span className="block break-all font-mono text-sm font-semibold">
+                    {row.planNumber ?? "No plan number"}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    {row.nameOnPlan || NAME_NOT_READ} · {row.areaName} ·{" "}
+                    {new Date(row.updatedAt).toLocaleDateString()}
+                  </span>
+                  <span className={`block text-xs ${CHECK_TONES[check.tone]}`}>
+                    {check.text}
+                  </span>
+                </span>
+                <StageBadge stage={row.stage} returned={row.returned} />
+              </Link>
+              {actions(row)}
+            </>
+          );
+        }}
+        renderCard={(row) => {
+          const check = checkLabel(row);
+          return (
+            <div className="flex h-full flex-col">
+              <Link
+                href={href(row)}
+                className="flex flex-1 flex-col gap-1.5 p-3 hover:bg-muted"
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-all font-mono text-sm font-semibold">
+                    {row.planNumber ?? "No plan number"}
+                  </span>
+                </span>
+                <span>
+                  <StageBadge stage={row.stage} returned={row.returned} />
+                </span>
+                <span className="block break-words text-sm">
+                  {row.nameOnPlan || NAME_NOT_READ}
+                </span>
+                <span className="block text-sm text-muted-foreground">
+                  {row.areaName} ·{" "}
+                  {new Date(row.updatedAt).toLocaleDateString()}
+                </span>
+                <span className={`block text-xs ${CHECK_TONES[check.tone]}`}>
+                  {check.text}
+                </span>
+              </Link>
+              {actions(row)}
+            </div>
+          );
+        }}
+      />
       {list && (
         <Pager
           page={page}

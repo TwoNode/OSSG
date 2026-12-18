@@ -2,6 +2,7 @@
 
 import { Button, Card } from "@/ossg/host/web/ui";
 import React from "react";
+import { pageWindow, showingText } from "@/ossg/web/pagination";
 
 export function PageHeading({
   title,
@@ -75,7 +76,10 @@ export function Panel({
 export const fieldClass =
   "h-9 rounded-md border border-border bg-background px-3 text-sm";
 
-/** Previous and next under a long list. Nothing when it fits on one page. */
+/**
+ * Under a long list: which rows are showing, and the pages to go to. Only the
+ * count when everything fits on one page.
+ */
 export function Pager({
   page,
   total,
@@ -88,26 +92,50 @@ export function Pager({
   onPage: (page: number) => void;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages === 1) return null;
+  const info = showingText(page, pageSize, total);
+  if (!info) return null;
   return (
-    <div className="mt-3 flex items-center justify-end gap-3 text-sm">
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={page === 1}
-        onClick={() => onPage(page - 1)}
-      >
-        Previous
-      </Button>
-      {page} of {pages}
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={page >= pages}
-        onClick={() => onPage(page + 1)}
-      >
-        Next
-      </Button>
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm print:hidden">
+      <p className="text-muted-foreground">{info}</p>
+      {pages > 1 && (
+        <nav aria-label="Pages" className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page === 1}
+            onClick={() => onPage(page - 1)}
+          >
+            Previous
+          </Button>
+          {pageWindow(page, pages).map((n, i) =>
+            n === "gap" ? (
+              <span key={`gap-${i}`} className="px-1 text-muted-foreground">
+                …
+              </span>
+            ) : (
+              <Button
+                key={n}
+                size="sm"
+                variant={n === page ? "default" : "outline"}
+                aria-current={n === page ? "page" : undefined}
+                aria-label={`Page ${n}`}
+                className="min-w-8 px-2"
+                onClick={() => onPage(n)}
+              >
+                {n}
+              </Button>
+            )
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page >= pages}
+            onClick={() => onPage(page + 1)}
+          >
+            Next
+          </Button>
+        </nav>
+      )}
     </div>
   );
 }

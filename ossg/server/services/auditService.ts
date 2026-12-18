@@ -1,5 +1,6 @@
 import { prisma, type Prisma } from "@/ossg/host/db";
 import type { OssgActor } from "@/ossg/server/withOssg";
+import { auditNarrowing } from "@/ossg/server/services/listFilters";
 
 type Tx = Prisma.TransactionClient;
 
@@ -41,14 +42,33 @@ export async function writeAudit(
 
 export const AUDIT_PAGE_SIZE = 50;
 
-export async function listAudit(page: number) {
-  const [rows, total] = await Promise.all([
+export async function listAudit(
+  page: number,
+  filter: { q?: string; entity?: string } = {}
+) {
+  const where: Prisma.OssgAuditLogWhereInput = {
+    AND: auditNarrowing(filter),
+  };
+  const [rows, total, kinds] = await Promise.all([
     prisma.ossgAuditLog.findMany({
+      where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * AUDIT_PAGE_SIZE,
       take: AUDIT_PAGE_SIZE,
     }),
-    prisma.ossgAuditLog.count(),
+    prisma.ossgAuditLog.count({ where }),
+    // What the entity filter can offer: every kind of record the log holds.
+    prisma.ossgAuditLog.findMany({
+      distinct: ["entity"],
+      select: { entity: true },
+      orderBy: { entity: "asc" },
+    }),
   ]);
-  return { rows, total, page, pageSize: AUDIT_PAGE_SIZE };
+  return {
+    rows,
+    total,
+    page,
+    pageSize: AUDIT_PAGE_SIZE,
+    entities: kinds.map((k) => k.entity),
+  };
 }

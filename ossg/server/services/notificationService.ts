@@ -1,6 +1,7 @@
 import { prisma, type Prisma } from "@/ossg/host/db";
 import { NotFoundError } from "@/ossg/host/http";
 import type { NotificationMessage } from "@/ossg/domain/notifications";
+import { has } from "@/ossg/server/services/listFilters";
 
 export const NOTIFICATION_PAGE_SIZE = 20;
 
@@ -60,10 +61,7 @@ export async function listNotifications(
     officerId,
     ...(term
       ? {
-          OR: [
-            { title: { contains: term, mode: "insensitive" } },
-            { body: { contains: term, mode: "insensitive" } },
-          ],
+          OR: [{ title: has(term) }, { body: has(term) }],
         }
       : {}),
   };

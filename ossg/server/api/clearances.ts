@@ -5,11 +5,21 @@ import {
   listClearances,
 } from "@/ossg/server/services/clearanceService";
 import { surveyorSchema } from "./clearanceSchemas";
-import { pageOf } from "./schemas";
+import { pageOf, searchOf } from "./schemas";
 
 export const GET = withOssg(
-  async (req, { actor }) =>
-    ok(await listClearances(actor, pageOf(req.nextUrl.searchParams))),
+  async (req, { actor }) => {
+    const params = req.nextUrl.searchParams;
+    const status = ["DRAFT", "APPROVED"].find(
+      (s) => s === params.get("status")
+    );
+    return ok(
+      await listClearances(actor, pageOf(params), {
+        q: searchOf(params),
+        status: status as "DRAFT" | "APPROVED" | undefined,
+      })
+    );
+  },
   { roles: ["CLEARANCE_OFFICER"] }
 );
 
