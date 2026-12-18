@@ -23,15 +23,23 @@ A plan returned to the Zonal Officer passes examination again.
   Changing the shape later keeps matching pillar numbers, numbers new corners and
   frees unused ones. The plan number stays, even if the area changes.
 - **The name on the plan** is not asked for when the plan is made. It is read
-  from the PDF's title block when the officer adds the PDF: the words between
-  "BELONG TO" (or "PROPERTY OF") and "BEING", copied as written
-  (`domain/planName.ts`). Nothing is guessed: a PDF that does not read that way,
-  or whose text has no word breaks, gives no name. Then the Zonal Officer types it
-  on the plan's screen, and the plan **cannot be sent on without a name**. A name
-  already there is never replaced by a later PDF; the officer corrects it by
-  hand. Each reading or typing is in the plan's history. Until then lists show
-  "Name not read yet". The location is no longer asked for on a Regularization
-  plan (Revocation still asks for both).
+  from the PDF's title block when the officer adds the PDF, copied as written
+  (`domain/planName.ts`), by two rules, the first that reads wins:
+  1. the words between "BELONG TO" (or "PROPERTY OF") and "BEING";
+  2. the position: the drawings the Office makes today put each owner on a line
+     of their own, in larger type than the "PLAN NO" line, just under it. Every
+     such line is an owner, in the order written, joined with " & ". The first
+     line that is not a name (it has figures, or is in the same small type) ends
+     the list.
+
+  Nothing is guessed: a PDF that reads like neither, or whose text has no word
+  breaks, gives no name. Then the Zonal Officer types it on the plan's screen,
+  and the plan **cannot be sent on without a name**. A name already there is
+  never replaced by a later PDF; the officer corrects it by hand. Each reading
+  or typing is in the plan's history. Until then lists show "Name not read
+  yet". The location is not asked for on a plan either. Revocation reads its name
+  the same way.
+
 - **Coordinates** are projected metres in EPSG:26331 or EPSG:26332, typed, pasted
   from AutoCAD or loaded from a CSV.
 - **Files** are private. Each upload is a new version with its SHA-256.
@@ -42,6 +50,12 @@ Record copy verification (Surfboard's engine) runs on the server when a PDF is
 uploaded and again when the plan is sent on. It compares the drawing's reference
 coordinate, bearings, distances and area with the plan's coordinates, and looks
 for the plan number and every pillar number. Tolerances are a setting.
+
+A drawing may write a pillar short and say so in a note, for example
+`ALL "RG" PILLARS ARE PREFIXED "PB"` (single, doubled or curly quotes): `PBRG8511`
+is then accepted when the drawing shows `RG8511`. Only the series the note names
+is accepted short; without the note the full number is needed
+(`missingNumbers` in `domain/verification.ts`).
 
 | Result       | Means                                               | Sent on?                   |
 | :----------- | :-------------------------------------------------- | :------------------------- |
@@ -76,8 +90,9 @@ for the plan number and every pillar number. Tolerances are a setting.
   State") and the date written as "December 11, 2026" (by the clock in Lagos). The
   lines share one left edge and the block sits in the middle of the signature's
   box. The size follows the box and is reduced so the longest line fits its width
-  and the last line ends above the foot of the sheet; the writing is plain (Liberation
-  Sans), the name in bold.
+  and the last line ends above the foot of the sheet. The writing is in Liberation
+  Serif, the licence-free twin of Times New Roman (same letter widths; Times New
+  Roman itself cannot be shipped with the platform), the name in bold.
 - Recorded with it: the name and designation that day, the time, and the SHA-256
   of the signature image, the source drawing and the signed file. The date printed
   and the time recorded are the same moment.

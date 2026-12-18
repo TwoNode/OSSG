@@ -29,9 +29,9 @@ export async function runVerification(
   const result = await checkDrawing(bytes, {
     corners: plan.corners as Point[],
     pillarLabels: plan.pillarLabels,
-    planNumber: plan.planNumber,
-    // Revocation's numbers are offline ones: only the shape is checked.
-    numbers: plan.service === "REGULARIZATION",
+    // A Revocation plan's number is read from its own PDF, so there is nothing to
+    // check it against: only its pillar numbers are checked.
+    planNumber: plan.service === "REGULARIZATION" ? plan.planNumber : null,
   });
   const saved = await prisma.ossgVerification.create({
     data: {

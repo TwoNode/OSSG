@@ -38,6 +38,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
   let signatures: typeof import("@/ossg/server/services/signatureService");
   let settings: typeof import("@/ossg/server/services/settingsService");
   let maps: typeof import("@/ossg/server/services/mapService");
+  let waiting: typeof import("@/ossg/server/services/waitingService");
 
   type Actor = Parameters<typeof cases.createCase>[0];
   let north: Actor;
@@ -92,6 +93,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     signatures = await import("@/ossg/server/services/signatureService");
     settings = await import("@/ossg/server/services/settingsService");
     maps = await import("@/ossg/server/services/mapService");
+    waiting = await import("@/ossg/server/services/waitingService");
     const { utmToLonLat } = await import("@/lib/geo/crs");
 
     await prisma.$executeRawUnsafe(
@@ -247,13 +249,33 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect((await cases.listCases(south, "all", 1)).total).toBe(1);
   });
 
+  it("counts what waits for an officer, the same figure as the list", async () => {
+    await create(north, plot(540000, 720000));
+    const none = { regularization: 0, revocation: 0, clearanceApplications: 0 };
+    expect(await waiting.waitingCounts(north)).toEqual({
+      ...none,
+      regularization: 1,
+    });
+    expect((await cases.listCases(north, "waiting", 1)).total).toBe(1);
+    // Another area, and an officer of no service, have nothing waiting.
+    expect(await waiting.waitingCounts(south)).toEqual(none);
+    const nobody = await officer("Nobody", null, "CLEARANCE_CHARTING");
+    expect(await waiting.waitingCounts(nobody)).toEqual(none);
+  });
+
   /** A drawing of the 20 m by 30 m plot at (540000, 720000), made as CAD would: with text. */
-  const drawing = async (lines: string[]) => {
+  const drawing = async (lines: string[], owner?: string) => {
     const { PDFDocument } = await import("@napi-rs/canvas");
     const pdf = new PDFDocument();
     const page = pdf.beginPage(600, 800);
     page.font = "12px sans-serif";
     lines.forEach((line, i) => page.fillText(line, 40, 40 + i * 24));
+    // The Office's drawings: the owner on a line of their own, in larger type,
+    // just under the PLAN NO line.
+    if (owner) {
+      page.font = "16px sans-serif";
+      page.fillText(owner, 60, 54);
+    }
     pdf.endPage();
     return pdf.close();
   };
@@ -620,7 +642,8 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
       for (let i = 0; i < data.length; i += 4) if (data[i] < 110) count++;
       return count;
     };
-    expect(dark(72)).toBeGreaterThan(150);
+    // The serif strokes are thinner than the plain face first used here.
+    expect(dark(72)).toBeGreaterThan(80);
     expect(dark(5)).toBeLessThan(dark(72) / 5);
   });
 
@@ -775,6 +798,22 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
       expect(
         await submission.submitPlan(north, saved.id, before.version)
       ).toMatchObject({ sent: true });
+    });
+
+    it("is read by position when the drawing has no wording round it", async () => {
+      const saved = await bare();
+      await upload(
+        north,
+        saved.id,
+        "PDF",
+        await drawing(
+          good(saved.planNumber!, labels(saved)),
+          "MR . TEST OWNERONE"
+        )
+      );
+      const plan = await cases.getCase(north, saved.id);
+      expect(plan.nameOnPlan).toBe("MR . TEST OWNERONE");
+      expect(plan.events.map((e) => e.action)).toContain("NAME_READ");
     });
 
     it("is typed by the officer when the PDF does not give it", async () => {

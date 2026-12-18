@@ -31,9 +31,8 @@ export async function checkDrawing(
   plan: {
     corners: Point[];
     pillarLabels: string[];
+    /** Checked against the drawing when given; null leaves it unchecked. */
     planNumber: string | null;
-    /** Whether the plan number and pillar numbers must be on the drawing. */
-    numbers: boolean;
   }
 ): Promise<DrawingCheck> {
   let text: { allText: string; allItems: string[] };
@@ -106,9 +105,7 @@ export async function checkDrawing(
           `The area on the drawing (${written} sqm) differs from the coordinates (${area.toFixed(3)} sqm).`,
         ]
       : []),
-    ...(plan.numbers
-      ? missingNumbers(text.allText, plan.planNumber, plan.pillarLabels)
-      : []),
+    ...missingNumbers(text.allText, plan.planNumber, plan.pillarLabels),
   ];
   if (result.overall < set.pass) {
     problems.push(

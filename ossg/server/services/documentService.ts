@@ -94,10 +94,10 @@ export async function finishUpload(
   await file.done();
   if (kind === "PDF") {
     await runVerification(plan, { id: documentId }, bytes);
+    // The name, and for Revocation the plan number, are read as written.
+    await readNameOnPlan(actor, caseId, bytes);
     if (plan.service === "REVOCATION") {
       await readPlanNumber(actor, caseId, bytes);
-    } else {
-      await readNameOnPlan(actor, caseId, bytes);
     }
   }
   return { id: documentId };
