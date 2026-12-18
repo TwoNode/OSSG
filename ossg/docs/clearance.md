@@ -41,6 +41,13 @@ read it.
    itself every 15 seconds, so a Clearance approved in another window appears
    without a reload.
 
+   **Printing and the phone drawer.** Everything around the sheet (sidebar,
+   header, toasts, and the dim layer behind the phone drawer) is left off paper.
+   The dim layer matters: it is hidden on desktop widths only, and a printed page
+   is narrower than that, so once an officer had opened the drawer (the browser
+   remembers it) every printed page came out blank. `SidebarBackdrop` now carries
+   `print:hidden`, and a test pins it.
+
 ## The picture of the parcel
 
 The picture is made in the browser from the same Google tiles Surfboard's map
