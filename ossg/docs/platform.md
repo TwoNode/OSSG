@@ -204,11 +204,15 @@ The Register screen is open to every officer and only reads.
 
 Shown inside the platform only: no email, text or push. The bell counts what is
 unread and lists the latest five; the Notifications page lists them all. Each
-officer sees only their own, and can mark one or all as read.
+officer sees only their own, and can mark one or all as read. The page has a
+search box (`?q=` in the address) that keeps the messages whose title or text
+holds the words typed, in any letter case; the bell still counts every unread
+one.
 
 | When                                          | Who is told                        |
 | :-------------------------------------------- | :--------------------------------- |
 | An officer is added with roles                | That officer                       |
+| An officer is added                           | The other Super Admins             |
 | Roles, Super Admin or the direct route change | That officer                       |
 | Areas are given or taken away                 | That officer                       |
 | A setting is saved                            | The other Super Admins             |
@@ -217,6 +221,11 @@ officer sees only their own, and can mark one or all as read.
 | A plan is returned                            | Whoever it goes back to            |
 | A plan is signed                              | Its Zonal and Examination Officers |
 | Nobody can take a plan at the next stage      | The Super Admins                   |
+
+The person who adds an officer sees a short message on the page (a toast that
+goes by itself after six seconds, in green when the email went and amber when it
+did not) and is not sent a notification. A new officer who is a Super Admin is
+told once, about their own access, and not again about being added.
 
 Nobody is told about their own change. A message is written in the same
 transaction as the change. An officer who is switched off is not told. The bell
@@ -268,7 +277,7 @@ need Super Admin; `cases` needs a Regularization role.
 | `register`                                | GET                                        |
 | `register/pillars`                        | GET                                        |
 | `register/plan-numbers`                   | GET                                        |
-| `notifications`                           | GET                                        |
+| `notifications` (`?q=` searches)          | GET                                        |
 | `notifications/read`                      | POST                                       |
 | `cases`                                   | GET, POST                                  |
 | `cases/preview`                           | POST                                       |

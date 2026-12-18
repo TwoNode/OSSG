@@ -12,8 +12,15 @@ import { Prisma } from "@/ossg/host/db";
 import type { OssgActor } from "@/ossg/server/withOssg";
 import { writeAudit } from "@/ossg/server/services/auditService";
 import { AREA_ROLES, type OssgRoleName } from "@/ossg/domain/roles";
-import { accessMessages, areaMessages } from "@/ossg/domain/notifications";
-import { notify } from "@/ossg/server/services/notificationService";
+import {
+  accessMessages,
+  areaMessages,
+  officerAddedMessage,
+} from "@/ossg/domain/notifications";
+import {
+  notify,
+  notifySuperAdmins,
+} from "@/ossg/server/services/notificationService";
 
 const officerSelect = {
   id: true,
@@ -143,6 +150,14 @@ export async function createOfficer(actor: OssgActor, input: NewOfficer) {
       actor,
       [created.id],
       accessMessages(NO_ACCESS, view(created), nameOf(actor))
+    );
+    // The other Super Admins are told who was added, and with what. A new Super
+    // Admin already has their own message above.
+    await notifySuperAdmins(
+      tx,
+      actor,
+      [officerAddedMessage(view(created), nameOf(actor))],
+      [created.id]
     );
     return view(created);
   });
