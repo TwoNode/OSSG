@@ -34,7 +34,7 @@
 | `states.ts`              | `NIGERIAN_STATES`, `findState`, `parseOnboarded`                                                                                                                       | The valid states, and the ones taken on                                                             |
 | `frontDoor.ts`           | `routeHost`, `isAsset`, `STATE_COOKIE`                                                                                                                                 | Which address does what (used by `proxy.ts`)                                                        |
 | `imagePdf.ts`            | `jpegPdf`                                                                                                                                                              | A one-page PDF of a picture                                                                         |
-| `notifications.ts`       | `accessMessages`, `areaMessages`, `settingMessage`                                                                                                                     | Who is told what, in which words                                                                    |
+| `notifications.ts`       | `accessMessages`, `areaMessages`, `officerAddedMessage`, `settingMessage`                                                                                              | Who is told what, in which words                                                                    |
 
 ## `server/`
 
@@ -84,7 +84,7 @@
 | `services/mapService.ts`           | `caseMap`, `parcelOnMap`                                                                                                                      | Plans as shapes on a map                                                        |
 | `services/signatureService.ts`     | `addSignature`, `retireSignature`, `signatureInUse`                                                                                           | The Surveyor General's signatures                                               |
 | `services/caseAccess.ts`           | `officerFor`, `areasOf`                                                                                                                       | Area assignments                                                                |
-| `services/notificationService.ts`  | `notify`, `notifySuperAdmins`, `listNotifications`, `markRead`, `markAllRead`                                                                 | Notifications                                                                   |
+| `services/notificationService.ts`  | `notify`, `notifySuperAdmins`, `listNotifications`, `markRead`, `markAllRead`                                                                 | Notifications; the list takes a search text                                     |
 | `api/*.ts`                         | route handlers                                                                                                                                | One file per route; see `platform.md`                                           |
 
 To number a plan (phase 2 onwards), call both inside one
@@ -108,8 +108,8 @@ To tell an officer about a change (such as a plan waiting for them), call
 | `signOut.ts`                 | `signOut`                                                                                                            | Ends the session                                                                      |
 | `useUrlSearch.ts`            | `useUrlSearch`                                                                                                       | List filters kept in the address                                                      |
 | `useIsDesktop.ts`            | `useIsDesktop`                                                                                                       | Whether the sidebar can collapse                                                      |
-| `notifications.ts`           | `useNotifications`, `markNotificationsRead`                                                                          | Keeps the bell and the page in step                                                   |
-| `components/`                | `OssgShell`, `PageHeading`, `Notice`, `Panel`, `FileSlot`, `ConfirmButton`                                           | Frame and shared pieces                                                               |
+| `notifications.ts`           | `useNotifications`, `markNotificationsRead`                                                                          | Keeps the bell and the page in step; the page can search                              |
+| `components/`                | `OssgShell`, `PageHeading`, `Notice`, `Panel`, `FileSlot`, `ConfirmButton`, `ToastProvider`, `useToast`              | Frame and shared pieces (`useToast` shows a short message that goes by itself)        |
 | `components/regularization/` | `CoordinatesEditor`, `PlanSketch`, `StageBadge`, `PlanRowActions`, `VerificationResult`, `sendText`, `traverseShape` | Regularization pieces                                                                 |
 | `components/revocation/`     | `PillarTableEditor`, `PlanNumberPanel`                                                                               | Revocation pieces                                                                     |
 | `components/clearance/`      | `SurveyorForm`, `PlanCard`                                                                                           | Direct Clearance pieces                                                               |

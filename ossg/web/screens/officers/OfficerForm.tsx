@@ -43,7 +43,8 @@ export function OfficerForm({
 }: {
   officer?: OfficerView;
   isSelf: boolean;
-  onSaved: (note: string) => void;
+  /** `warning` when it saved but something still needs doing (the email did not send). */
+  onSaved: (note: string, tone?: "success" | "warning") => void;
   onAreasSaved: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(
@@ -54,11 +55,13 @@ export function OfficerForm({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
 
-  const run = async (work: () => Promise<string>) => {
+  const run = async (work: () => Promise<string | [string, "warning"]>) => {
     setBusy(true);
     setError("");
     try {
-      onSaved(await work());
+      const done = await work();
+      if (Array.isArray(done)) onSaved(done[0], done[1]);
+      else onSaved(done);
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -89,7 +92,10 @@ export function OfficerForm({
       );
       return emailSent
         ? "Officer added and emailed."
-        : "Officer added, but the email did not send. Open the officer and send the link again.";
+        : ([
+            "Officer added, but the email did not send. Open the officer and send the link again.",
+            "warning",
+          ] as [string, "warning"]);
     });
 
   const check = (

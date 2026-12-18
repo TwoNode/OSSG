@@ -15,6 +15,7 @@ import { errorText, ossgFetch } from "@/ossg/web/apiClient";
 import { useMe } from "@/ossg/web/session";
 import { OfficerForm } from "./OfficerForm";
 import { fieldClass, Notice, PageHeading } from "@/ossg/web/components/ui";
+import { useToast } from "@/ossg/web/components/Toast";
 import { useUrlSearch } from "@/ossg/web/useUrlSearch";
 import type { OfficerView } from "@/ossg/domain/officers";
 import { OSSG_ROLE_LABELS } from "@/ossg/domain/roles";
@@ -33,7 +34,7 @@ function Officers() {
   const q = params.get("q") ?? "";
   const [officers, setOfficers] = useState<OfficerView[] | null>(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const toast = useToast();
   /** "new", an officer's id, or closed. */
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -66,7 +67,6 @@ function Officers() {
         }
       />
       {error && <Notice>{error}</Notice>}
-      {message && <Notice tone="success">{message}</Notice>}
 
       <input
         className={`${fieldClass} mb-3 w-full sm:max-w-xs`}
@@ -147,8 +147,8 @@ function Officers() {
               key={editing}
               officer={officer}
               isSelf={officer?.id === me.id}
-              onSaved={async (note) => {
-                setMessage(note);
+              onSaved={async (note, tone) => {
+                toast(note, tone);
                 setEditing(null);
                 await load();
               }}

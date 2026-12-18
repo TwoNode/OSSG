@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   accessMessages,
   areaMessages,
+  officerAddedMessage,
   type OfficerAccess,
 } from "../notifications";
 
@@ -59,5 +60,39 @@ describe("area messages", () => {
     const [message] = areaMessages("ZONAL_OFFICER", [], many, "Ada");
     expect(message.body).toContain("a9 and 3 more");
     expect(message.body).not.toContain("a10");
+  });
+});
+
+describe("officer added message", () => {
+  const person = {
+    firstName: "Ngozi",
+    lastName: "Eze",
+    email: "ngozi@example.test",
+    isSuperAdmin: false,
+    roles: ["CLEARANCE_OFFICER" as const],
+  };
+
+  it("names who was added, by whom, and with which role", () => {
+    const message = officerAddedMessage(person, "Ada Admin");
+    expect(message.title).toBe("Officer added");
+    expect(message.body).toBe(
+      "Ada Admin added Ngozi Eze (ngozi@example.test) as Clearance Officer."
+    );
+    expect(message.link).toBe("/ossg/admin/officers");
+  });
+
+  it("lists Super Admin first when they are one", () => {
+    const message = officerAddedMessage(
+      { ...person, isSuperAdmin: true },
+      "Ada Admin"
+    );
+    expect(message.body).toContain(" as Super Admin, Clearance Officer.");
+  });
+
+  it("says so when there is no role yet", () => {
+    const message = officerAddedMessage({ ...person, roles: [] }, "Ada Admin");
+    expect(message.body).toBe(
+      "Ada Admin added Ngozi Eze (ngozi@example.test) with no role yet."
+    );
   });
 });
