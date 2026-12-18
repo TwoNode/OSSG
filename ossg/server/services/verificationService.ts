@@ -13,17 +13,19 @@ import {
 import type { VerificationView } from "@/ossg/domain/cases";
 import type { Point } from "@/ossg/domain/matching";
 import { hasReadableText, missingNumbers } from "@/ossg/domain/verification";
+import { detailsFrom } from "@/ossg/domain/verificationDetails";
 import { getSetting } from "@/ossg/server/services/settingsService";
 
 export type DrawingCheck = Pick<
   VerificationView,
-  "status" | "score" | "problems"
+  "status" | "score" | "problems" | "details"
 >;
 
 const failed = (problem: string): DrawingCheck => ({
   status: "FAILED",
   score: null,
   problems: [problem],
+  details: null,
 });
 
 export async function checkDrawing(
@@ -49,6 +51,7 @@ export async function checkDrawing(
       problems: [
         "The drawing has no readable text (a scan?), so it could not be checked.",
       ],
+      details: null,
     };
   }
 
@@ -116,5 +119,12 @@ export async function checkDrawing(
     status: problems.length ? "FAILED" : "PASSED",
     score: Math.round(result.overall * 10) / 10,
     problems,
+    details: detailsFrom({
+      anchor,
+      scores: result.scores,
+      corners: vertices,
+      area: { computed: area, written, matches: areaMatch },
+      notes: traverse.warnings ?? [],
+    }),
   };
 }

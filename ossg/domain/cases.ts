@@ -4,6 +4,7 @@
  */
 import type { DocumentView } from "./documents";
 import type { PillarFlag } from "./revocation";
+import type { VerificationDetails } from "./verificationDetails";
 import type { SignedView } from "./signing";
 import type { OssgRoleName } from "./roles";
 import type { CrsCode } from "./geometry";
@@ -191,8 +192,31 @@ export type CaseRow = {
   updatedAt: string;
 };
 
+/**
+ * A row of a plans list, with what the buttons on it need, so the officer can
+ * work the list without opening each plan. What the check found, leg by leg, is
+ * not here: it is read from the plan when the officer asks to see it.
+ */
+export type CaseListRow = CaseRow & {
+  /** The plan's version, sent back with an approval so a stale row is refused. */
+  version: number;
+  /** The newest PDF and CAD file, or null when there is none. */
+  pdfId: string | null;
+  cadId: string | null;
+  /** A signed copy exists and this officer's role may download it. */
+  signedCopy: boolean;
+  verification: Pick<
+    VerificationView,
+    "status" | "score" | "problems" | "current"
+  > | null;
+  /** What this officer may do with the plan from the list: only on their own queue. */
+  can: { submit: boolean; approve: boolean };
+  /** The stage an approval sends it to. */
+  next: CaseStage | null;
+};
+
 export type CasePage = {
-  rows: CaseRow[];
+  rows: CaseListRow[];
   total: number;
   page: number;
   pageSize: number;
@@ -215,6 +239,8 @@ export type VerificationView = {
   checkedAt: string;
   /** False once the coordinates or the PDF have changed since. */
   current: boolean;
+  /** What the check found, leg by leg; null on a check made before this was kept. */
+  details: VerificationDetails | null;
 };
 
 export type CaseDetail = CaseRow & {

@@ -64,6 +64,13 @@ In the **Search** box at the top left, on the three full maps:
   asks once per Enter, not on every key: Nominatim's free service does not allow
   search-as-you-type, which is a small difference from Surfboard.
 
+## Coming from a list
+
+A plans list's **View on map** opens the map viewer with `?plan=<id>`: the map goes
+to that plan, zooms to it and opens its popup, once, when it first shows it. A plan
+not among the newest 2,000 drawn is not found, and the map stays framed on all of
+them.
+
 ## What a parcel shows
 
 Its plan number and stage when zoomed in, pillar numbers when zoomed in further (a
