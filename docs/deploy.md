@@ -1,8 +1,9 @@
 # Putting OSSG live
 
-Do staging first, then production, with **separate** databases, buckets and
-secrets for each. Pair OSSG staging with Surfboard staging, and OSSG production
-with Surfboard production.
+Do staging first, then production, with **separate** databases and secrets for
+each. Files may share one bucket and one set of AWS credentials, with a folder
+for each (see [3. Storage](#3-storage)). Pair OSSG staging with Surfboard
+staging, and OSSG production with Surfboard production.
 
 The steps below were walked end to end on one machine on 2026-12-16 (both
 products, made-up data, stand-ins for mail, storage, receipts and Google
@@ -14,7 +15,7 @@ imagery). What a local run cannot prove is listed under
 - Node 24, pnpm.
 - PostgreSQL with the **PostGIS** extension (the migration creates it, so the
   database user must be allowed to).
-- A private S3 bucket of its own.
+- A private S3 bucket. Staging and production may share one, each in its own folder.
 - A mailbox (Zoho) or a ZeptoMail token.
 - An HTTPS address for OSSG.
 - A host that runs Next.js. On Vercel, the Hobby plan will not deploy a private
@@ -24,23 +25,24 @@ imagery). What a local run cannot prove is listed under
 
 Every name is in [`.env.example`](../.env.example).
 
-| Variable                                                                      | Note                                                                                             |
-| :---------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                | Use a pooled connection if the host is serverless.                                               |
-| `JWT_SECRET`                                                                  | Long and random.                                                                                 |
-| `SETUP_TOKEN`                                                                 | At least 32 random characters. Opens `/ossg/setup`, for the first Super Admin only (step 4).     |
-| `BASE_URL`                                                                    | OSSG's own address, no trailing slash. Officers' password links are built from it.               |
-| `EMAIL_USER`, `EMAIL_PASS`                                                    | Or `ZEPTOMAIL_TOKEN` with `ZEPTOMAIL_FROM`.                                                      |
-| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` | A key limited to reading, writing and deleting `ossg/*` in that bucket.                          |
-| `SURFBOARD_API_URL`                                                           | Surfboard's public address. OSSG calls its API there, and emails to surveyors link to its pages. |
-| `SURFBOARD_LINK_SECRET`                                                       | Signs OSSG's calls to Surfboard. Same value on both sides.                                       |
-| `SURFBOARD_PROTECTION_BYPASS`                                                 | Staging only. Leave empty for a live Surfboard (see the note after this table).                  |
-| `OSSG_PARTNER_SECRET`                                                         | Signs Surfboard's calls to OSSG. Same value on both sides, different from the one above.         |
-| `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`                                      | `<Surfboard address>/surfboard-mda/dashboard`. Read at build time.                               |
-| `OSSG_ROOT_DOMAIN`                                                            | Production only: `surveyorgeneral.org`. Turns the front door on. Unset on staging.               |
-| `OSSG_ONBOARDED_STATES`                                                       | Production only: states taken on, comma separated (`lagos`). Lagos if unset.                     |
-| `OPENAI_API_KEY`                                                              | Optional. Without it Revocation officers type the values themselves.                             |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`   | Optional bot check on sign-in.                                                                   |
+| Variable                                                                      | Note                                                                                                               |
+| :---------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                | Use a pooled connection if the host is serverless.                                                                 |
+| `JWT_SECRET`                                                                  | Long and random.                                                                                                   |
+| `SETUP_TOKEN`                                                                 | At least 32 random characters. Opens `/ossg/setup`, for the first Super Admin only (step 4).                       |
+| `BASE_URL`                                                                    | OSSG's own address, no trailing slash. Officers' password links are built from it.                                 |
+| `EMAIL_USER`, `EMAIL_PASS`                                                    | Or `ZEPTOMAIL_TOKEN` with `ZEPTOMAIL_FROM`.                                                                        |
+| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` | A key limited to reading, writing and deleting in the OSSG folders of that bucket (section 3).                     |
+| `OSSG_S3_PREFIX`                                                              | The folder this installation's files go in. Unset: `ossg`. Staging on a shared bucket: `ossg-staging` (section 3). |
+| `SURFBOARD_API_URL`                                                           | Surfboard's public address. OSSG calls its API there, and emails to surveyors link to its pages.                   |
+| `SURFBOARD_LINK_SECRET`                                                       | Signs OSSG's calls to Surfboard. Same value on both sides.                                                         |
+| `SURFBOARD_PROTECTION_BYPASS`                                                 | Staging only. Leave empty for a live Surfboard (see the note after this table).                                    |
+| `OSSG_PARTNER_SECRET`                                                         | Signs Surfboard's calls to OSSG. Same value on both sides, different from the one above.                           |
+| `NEXT_PUBLIC_CERTIFICATE_OF_DEPOSIT_URL`                                      | `<Surfboard address>/surfboard-mda/dashboard`. Read at build time.                                                 |
+| `OSSG_ROOT_DOMAIN`                                                            | Production only: `surveyorgeneral.org`. Turns the front door on. Unset on staging.                                 |
+| `OSSG_ONBOARDED_STATES`                                                       | Production only: states taken on, comma separated (`lagos`). Lagos if unset.                                       |
+| `OPENAI_API_KEY`                                                              | Optional. Without it Revocation officers type the values themselves.                                               |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`   | Optional bot check on sign-in.                                                                                     |
 
 Do not set `OSSG_S3_ENDPOINT` (developer machines only).
 
@@ -89,21 +91,45 @@ chat, like the others. A live Surfboard has no wall, so leave the variable empty
 
 ## 3. Storage
 
-Files go straight from the browser to S3, so the bucket needs this CORS rule
-(with OSSG's real address):
+**Private.** Keep the bucket private (Block Public Access on). Nobody reads a
+file from the bucket directly: OSSG hands a signed link that works for five
+minutes, and only to a signed-in officer with the right to see that file.
+
+**One bucket, one set of credentials, a folder for each installation.** The
+database keeps every file's key as `ossg/...`. `OSSG_S3_PREFIX` only changes
+where that key sits in the bucket (`ossg/cases/x` is stored as
+`ossg-staging/cases/x`); nothing in the database changes, and a value that is
+not a plain folder name is refused.
+
+| Installation | `OSSG_S3_PREFIX` | Folder in the bucket |
+| :----------- | :--------------- | :------------------- |
+| Production   | not set          | `ossg/`              |
+| Staging      | `ossg-staging`   | `ossg-staging/`      |
+
+- The one AWS key needs read, write and delete on **both** folders:
+  `arn:aws:s3:::<bucket>/ossg/*` and `arn:aws:s3:::<bucket>/ossg-staging/*`.
+- Set `OSSG_S3_PREFIX` before the first file is written. Files kept earlier under
+  `ossg/` are not found afterwards. Copy them over (for staging test data:
+  `aws s3 cp --recursive s3://<bucket>/ossg/ s3://<bucket>/ossg-staging/`, then
+  remove the old `ossg/` folder before production starts), or discard them.
+- Do not give two installations the same folder: their files would mix.
+
+Files go straight from the browser to S3, so the bucket needs this CORS rule,
+listing **every** OSSG address that uploads (with OSSG's real addresses):
 
 ```json
 [
   {
-    "AllowedOrigins": ["https://ossg.example.com"],
+    "AllowedOrigins": [
+      "https://lagos.surveyorgeneral.org",
+      "https://staging.surveyorgeneral.org"
+    ],
     "AllowedMethods": ["PUT"],
     "AllowedHeaders": ["content-type"],
     "MaxAgeSeconds": 3000
   }
 ]
 ```
-
-Keep the bucket private.
 
 ## 4. Database and first build
 

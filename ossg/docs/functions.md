@@ -19,6 +19,7 @@
 | `documents.ts`          | `DOCUMENT_RULES`, `RECEIPT_RULE`, `ruleProblem`, `ruleMatches`                                                                                                         | Which files are taken                                                                               |
 | `planName.ts`           | `nameFromDrawingText`, `titleBlockFromLayout`, `NAME_NOT_READ`, type `DrawingItem`                                                                                     | The owners' names and the plan number a drawing's title block carries (by wording or by position)   |
 | `verification.ts`       | `hasReadableText`, `missingNumbers`, `prefixNotes`                                                                                                                     | Reading a drawing's numbers, and the note that short pillar numbers are prefixed                    |
+| `storageKeys.ts`        | `KEY_ROOT`, `folderFrom`, `bucketKey`                                                                                                                                  | Where a file's key sits in the bucket (`OSSG_S3_PREFIX`)                                            |
 | `clearance.ts`          | `mayClearDirectly`, `missingForApproval`, view types                                                                                                                   | The direct Clearance's rules                                                                        |
 | `linkBack.ts`           | `normalizePlanNumber`, `surconKey`, `notLinked`, `LINK_MESSAGES`                                                                                                       | Rules and messages of link-back                                                                     |
 | `surfboardClearance.ts` | `planProblems`, `layoutProblems`, `applicationFees`, `topUpDue`, `approvalRefusal`, `lockRefuses`, `submissionBlockers`, `mayReviewApplications`, `maySeeClearanceMap` | Rules of a Clearance applied for through Surfboard; who works the applications and who sees the map |
@@ -116,5 +117,7 @@ To tell an officer about a change (such as a plan waiting for them), call
 
 ## `host/`
 
-Adapters only; see the table in [`../README.md`](../README.md). `pdfLayout.ts` gives
+Adapters only; see the table in [`../README.md`](../README.md). `storage.ts` gives `signUpload`, `signDownload`, `fileSize`,
+`readFile`, `writeFile`, `removeFile` (the folder rule is applied there only).
+`pdfLayout.ts` gives
 `firstPageLayout`, the text of a drawing's first page with where each piece stands.
