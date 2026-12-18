@@ -49,6 +49,7 @@ import {
   type CoordinatesInput,
 } from "@/ossg/server/services/parcels";
 import { getSetting } from "@/ossg/server/services/settingsService";
+import { clearanceSearch } from "@/ossg/server/services/listFilters";
 
 export const CLEARANCE_PAGE_SIZE = 30;
 
@@ -395,12 +396,19 @@ export async function getClearance(
 /** The officer's own drafts first, then every approved direct Clearance. */
 export async function listClearances(
   actor: OssgActor,
-  page: number
+  page: number,
+  filter: { q?: string; status?: ClearanceStatus } = {}
 ): Promise<ClearancePage> {
   mustClearDirectly(actor);
   const where: Prisma.OssgClearanceWhereInput = {
-    source: "DIRECT",
-    OR: [{ status: "APPROVED" }, { createdById: actor.id }],
+    AND: [
+      {
+        source: "DIRECT",
+        OR: [{ status: "APPROVED" }, { createdById: actor.id }],
+      },
+      ...(filter.status ? [{ status: filter.status }] : []),
+      ...clearanceSearch(filter.q),
+    ],
   };
   const [rows, total] = await Promise.all([
     prisma.ossgClearance.findMany({

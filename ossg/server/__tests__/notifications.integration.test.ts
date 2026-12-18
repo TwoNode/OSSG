@@ -165,6 +165,16 @@ describe.skipIf(!url)("OSSG notifications", () => {
     const none = await notifications.listNotifications(officer.id, 1, "zzz");
     expect(none.rows).toEqual([]);
     expect(none.total).toBe(0);
+
+    // % and _ are plain characters in a search, not wildcards for "anything".
+    for (const wildcard of ["%", "_", "\\"]) {
+      const page = await notifications.listNotifications(
+        officer.id,
+        1,
+        wildcard
+      );
+      expect(page.total).toBe(0);
+    }
   });
 
   it("searches only the officer's own messages", async () => {
