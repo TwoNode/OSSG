@@ -138,4 +138,6 @@ Revocation
 - An application from Surfboard is read by every Clearance Charting and Clearance
   Officer and the Super Admin; only the Super Admin can close one. A surveyor
   reads only their own. The Surveyor General sees them on the Clearance map only,
-  without the link into an application.
+  without the link into an application. Approved direct Clearances are drawn on
+  that map too, but only for those who may read them (a direct-route Clearance
+  Officer and the Super Admin), each with a link to the Clearance.

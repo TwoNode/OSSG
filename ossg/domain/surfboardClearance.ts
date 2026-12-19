@@ -172,6 +172,9 @@ export const maySeeClearanceMap = (me: {
   roles: OssgRoleName[];
 }) => mayReviewApplications(me) || me.roles.includes("SURVEYOR_GENERAL");
 
+/** The colour of a Clearance approved by the direct route, on the Clearance map. */
+export const DIRECT_CLEARANCE_COLOUR = "#7C3AED";
+
 /** What the pillar, plan and result numbers are shown as to the surveyor. */
 export type LockKind = "SUBMITTED" | "QUERIED" | "LAYOUT" | "CLEARED";
 

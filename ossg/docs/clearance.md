@@ -152,5 +152,6 @@ A surveyor who later adds the plan in Surfboard is linked to it by [`link-back.m
 
 ## Not here yet
 
-- A Clearance map viewer: each plan has Show map; the viewer of all Clearance
-  plans comes with phase 5.
+- The Clearance map (`/ossg/clearance-applications/map`) draws every approved
+  direct Clearance, for a direct-route Clearance Officer and the Super Admin: see
+  [`map-viewer.md`](map-viewer.md).

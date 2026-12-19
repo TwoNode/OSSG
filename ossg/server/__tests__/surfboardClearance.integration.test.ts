@@ -6,7 +6,10 @@
  *
  *   OSSG_TEST_DATABASE_URL=postgresql://... npx vitest run --project integration ossg
  */
-import { lockRefuses } from "@/ossg/domain/surfboardClearance";
+import {
+  DIRECT_CLEARANCE_COLOUR,
+  lockRefuses,
+} from "@/ossg/domain/surfboardClearance";
 import { fake } from "@/ossg/server/__tests__/fakeSurfboard";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -778,6 +781,7 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
         surcon?: string;
         easting?: number;
         source?: "DIRECT" | "SURFBOARD";
+        status?: "DRAFT" | "APPROVED";
       } = {}
     ) {
       const ward = await prisma.ossgAdminArea.findFirstOrThrow({
@@ -788,7 +792,7 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
         data: {
           source: over.source ?? "DIRECT",
           stateId: ward.stateId,
-          status: "APPROVED",
+          status: over.status ?? "APPROVED",
           number: `LS/CL/${Math.random().toString(16).slice(2, 10).toUpperCase()}`,
           surconNumber: over.surcon ?? " surcon/r/4471 ",
           createdById: direct1.id,
@@ -857,6 +861,58 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
       const again = await link.linkSurfboardPlan(userId, mine);
       expect(again.linked).toBe(true);
       expect(fake.calls.filter((c) => c === "markLinked")).toHaveLength(1);
+    });
+
+    it("draws an approved direct Clearance on the Clearance map, for those who may read it", async () => {
+      const row = await cleared();
+      await cleared({ status: "DRAFT", easting: 540100 });
+      const general = await officer("femi", ["SURVEYOR_GENERAL"]);
+
+      // The direct-route officer and the Super Admin see the approved one, once
+      // for its plan, and can open it; a draft is not drawn.
+      for (const who of [direct1, admin]) {
+        const shapes = await review.applicationMap(who);
+        expect(shapes).toHaveLength(1);
+        expect(shapes[0]).toMatchObject({
+          id: row.plans[0].id,
+          color: DIRECT_CLEARANCE_COLOUR,
+          label: NUMBER,
+          popup: {
+            title: NUMBER,
+            href: `/ossg/clearance/${row.id}`,
+            action: "Open the Clearance",
+          },
+        });
+        expect(shapes[0].popup.detail).toContain("Direct Clearance");
+        expect(shapes[0].popup.detail).toContain(row.number!);
+        // A closed ring of longitude and latitude, in Lagos's part of the world.
+        expect(shapes[0].ring.length).toBeGreaterThanOrEqual(5);
+        expect(shapes[0].ring[0]).toEqual(
+          shapes[0].ring[shapes[0].ring.length - 1]
+        );
+      }
+
+      // Those who may see the map but not read a direct Clearance do not see it.
+      expect(await review.applicationMap(clearing)).toEqual([]);
+      expect(await review.applicationMap(charting)).toEqual([]);
+      expect(await review.applicationMap(general)).toEqual([]);
+    });
+
+    it("draws direct Clearances beside the applications, without mixing them up", async () => {
+      const direct = await cleared();
+      const a = await makePlan("AP/MIX", 540200);
+      await submit([a]);
+
+      const shapes = await review.applicationMap(admin);
+      const drawn = shapes.filter((s) => s.color === DIRECT_CLEARANCE_COLOUR);
+      expect(drawn.map((s) => s.id)).toEqual([direct.plans[0].id]);
+      // The application and its Layout Plan are there too, in their own colours.
+      expect(shapes.length).toBeGreaterThanOrEqual(3);
+      expect(
+        (await review.applicationMap(clearing)).some(
+          (s) => s.color === DIRECT_CLEARANCE_COLOUR
+        )
+      ).toBe(false);
     });
 
     it("does not link a number that is borrowed or does not fit", async () => {

@@ -87,6 +87,22 @@ the application stands, but there is no link into it: the queue and the applicat
 pages stay closed to them (`maySeeClearanceMap` and `mayReviewApplications` in
 `domain/surfboardClearance.ts`; the server refuses everyone else).
 
+### Direct Clearances on the Clearance map
+
+The map also draws every **Clearance approved by the direct route**, one parcel for
+each plan, in violet (**Direct Clearance** in the key, which shows only when there is
+one to see). A draft is not drawn. Pressing a parcel names the plan number, the
+Clearance Number and the surveyor, and **Open the Clearance** goes to it.
+
+It is shown only to those who may read a direct Clearance (`findReadable` in
+`server/services/clearanceAccess.ts`): a Clearance Officer with "direct route" on, and
+the Super Admin. A Clearance Charting Officer, a Clearance Officer without the direct
+route, and the Surveyor General see the map without them, as before. Widening that
+(for example to the Surveyor General, without the link) is a change to
+`directClearanceShapes` in `server/services/applicationReview.ts`.
+
+The newest 500 are drawn, as the newest 500 applications are.
+
 ## Not copied from Surfboard
 
 Its status and type filters, the CSV upload of temporary plans, and the points and

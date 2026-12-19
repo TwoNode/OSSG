@@ -16,6 +16,7 @@ import {
 import {
   FORMAT_OF_PROPERTY,
   mayAmendApproved,
+  mayClearDirectly,
   noNameText,
   type PropertyType,
 } from "@/ossg/domain/clearance";
@@ -28,6 +29,7 @@ import {
 import {
   approvalRefusal,
   approvalRolesOf,
+  DIRECT_CLEARANCE_COLOUR,
   mayReviewApplications,
   maySeeClearanceMap,
   type ApplicationStatus,
@@ -580,6 +582,9 @@ export const STAGE_COLOURS = {
   red: "#DC2626",
 } as const;
 
+/** How many applications, and how many direct Clearances, one map draws. */
+const MAP_LIMIT = 500;
+
 export type ApplicationShape = {
   id: string;
   ring: [number, number][];
@@ -594,6 +599,10 @@ export type ApplicationShape = {
  * Every application with the officers or approved, on one map. A Layout Plan
  * several applications share is drawn once, as an outline. The Surveyor General
  * sees it too, without the links into the applications.
+ *
+ * The Clearances approved by the direct route are drawn as well, in their own
+ * colour, for those who may read them (a direct-route Clearance Officer and the
+ * Super Admin); to everyone else the map is as it was.
  */
 export async function applicationMap(
   actor: OssgActor
@@ -606,7 +615,7 @@ export async function applicationMap(
       status: { in: ["SUBMITTED", "QUERIED", "APPROVED"] },
     },
     orderBy: { submittedAt: "desc" },
-    take: 500,
+    take: MAP_LIMIT,
     include: {
       plans: { orderBy: { position: "asc" } },
       approvals: { where: { voidedAt: null } },
@@ -665,5 +674,47 @@ export async function applicationMap(
       });
     }
   }
+  shapes.push(...(await directClearanceShapes(actor)));
   return shapes;
+}
+
+/**
+ * The Clearances approved by the direct route, one parcel for each plan. Only
+ * those who may read a direct Clearance (a direct-route Clearance Officer and
+ * the Super Admin, as in `findReadable`) are shown them, and each can open it.
+ */
+async function directClearanceShapes(
+  actor: OssgActor
+): Promise<ApplicationShape[]> {
+  if (!actor.isSuperAdmin && !mayClearDirectly(actor)) return [];
+  const found = await prisma.ossgClearance.findMany({
+    where: { source: "DIRECT", status: "APPROVED" },
+    orderBy: { approvedAt: "desc" },
+    take: MAP_LIMIT,
+    include: { plans: { orderBy: { position: "asc" } } },
+  });
+  return found.flatMap((clearance) =>
+    clearance.plans.map((plan) => ({
+      id: plan.id,
+      ring: parcelOnMap(
+        plan.crs as never,
+        plan.corners as unknown as Point[],
+        plan.pillarLabels
+      ).ring,
+      color: DIRECT_CLEARANCE_COLOUR,
+      label: plan.planNumber ?? `${clearance.number} / ${plan.position}`,
+      popup: {
+        title: plan.planNumber ?? clearance.number ?? clearance.surconNumber,
+        detail: [
+          "Direct Clearance",
+          clearance.number,
+          clearance.surveyorName ?? clearance.surconNumber,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        href: `/ossg/clearance/${clearance.id}`,
+        action: "Open the Clearance",
+      },
+    }))
+  );
 }
