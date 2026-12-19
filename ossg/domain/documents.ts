@@ -106,3 +106,20 @@ export type DocumentView = {
   uploadedByName: string;
   createdAt: string;
 };
+
+/**
+ * Only the newest file of each kind. The list is newest first within a kind
+ * (the order the case screen reads it in), so the first of a kind is the one
+ * kept. The Surveyor General signs what is current, not the trail of earlier
+ * uploads.
+ */
+export function latestOfEachKind<T extends { kind: string }>(
+  documents: T[]
+): T[] {
+  const seen = new Set<string>();
+  return documents.filter((d) => {
+    if (seen.has(d.kind)) return false;
+    seen.add(d.kind);
+    return true;
+  });
+}

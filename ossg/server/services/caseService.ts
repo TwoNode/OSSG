@@ -4,7 +4,7 @@
  */
 import { prisma, type Prisma } from "@/ossg/host/db";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/ossg/host/http";
-import type { DocumentKind } from "@/ossg/domain/documents";
+import { latestOfEachKind, type DocumentKind } from "@/ossg/domain/documents";
 import {
   DOWNLOAD_ROLES,
   FLOWS,
@@ -48,6 +48,7 @@ import {
   matchPreview,
   pathOf,
   readCorners,
+  readCornersNoted,
   type CoordinatesInput,
 } from "@/ossg/server/services/parcels";
 
@@ -83,7 +84,7 @@ export async function previewCase(
   actor: OssgActor,
   input: CoordinatesInput
 ): Promise<CasePreview> {
-  const corners = readCorners(input.coordinates);
+  const { corners, repeats } = readCornersNoted(input.coordinates);
   const area = await locate(input.crs, corners);
   const [formats, officer, areaName, matched] = await Promise.all([
     getSetting("numbering.plan"),
@@ -103,6 +104,7 @@ export async function previewCase(
           .filter((s) => s.enabled && s.type === "OFFICER")
           .map((s) => s.label ?? "")
       : [],
+    warnings: repeats,
   };
 }
 
@@ -413,7 +415,10 @@ export async function getCase(
       actorName: e.actorName,
       createdAt: e.createdAt.toISOString(),
     })),
-    documents: found.documents.map((d) => ({
+    documents: (actor.roles.includes("SURVEYOR_GENERAL")
+      ? latestOfEachKind(found.documents)
+      : found.documents
+    ).map((d) => ({
       id: d.id,
       kind: d.kind as DocumentKind,
       version: d.version,

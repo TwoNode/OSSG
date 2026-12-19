@@ -222,6 +222,23 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(await prisma.ossgPillar.count()).toBe(4);
   });
 
+  it("leaves out a repeated corner, says so, and saves the shape without it", async () => {
+    // The first corner typed twice to close the ring: refused before.
+    const typed = `${plot(540000, 720000)}\n540000,720000\n540000,720000`;
+    const preview = await cases.previewCase(north, {
+      crs: "EPSG:26331",
+      coordinates: typed,
+    });
+    expect(preview.corners).toHaveLength(4);
+    expect(preview.warnings).toEqual([
+      "Line 7 repeats the corner before it, so it was left out.",
+    ]);
+
+    const saved = await create(north, typed);
+    expect(labels(saved)).toHaveLength(4);
+    expect(await prisma.ossgPillar.count()).toBe(4);
+  });
+
   it("keeps matching numbers and the plan number when the shape changes", async () => {
     const saved = await create(north, plot(540000, 720000));
     const changed = await cases.changeCoordinates(north, saved.id, {
@@ -568,6 +585,32 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(await titles(examiner)).toEqual([
       "A plan is waiting for you",
       "A plan was returned to you",
+    ]);
+  });
+
+  it("shows the Surveyor General only the latest file of each kind", async () => {
+    const { id, saved, examiner, general } = await atExamination();
+    // A second PDF and a second CAD file: the officers keep seeing every version.
+    await upload(
+      examiner,
+      id,
+      "PDF",
+      await drawing(good(saved.planNumber!, labels(saved)))
+    );
+    await upload(examiner, id, "CAD", Buffer.from("0\nSECTION again"));
+    const seenByExaminer = (await cases.getCase(examiner, id)).documents;
+    expect(seenByExaminer.map((d) => `${d.kind} v${d.version}`)).toEqual([
+      "PDF v2",
+      "PDF v1",
+      "CAD v2",
+      "CAD v1",
+    ]);
+
+    await submission.approvePlan(examiner, id, await version(id));
+    const seenByGeneral = (await cases.getCase(general, id)).documents;
+    expect(seenByGeneral.map((d) => `${d.kind} v${d.version}`)).toEqual([
+      "PDF v2",
+      "CAD v2",
     ]);
   });
 
