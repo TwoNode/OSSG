@@ -12,7 +12,8 @@ Anyone
 ├── /ossg/reset-password             Set or reset a password
 ├── /ossg/setup                      First-run setup: create the first Super Admin (needs the
 │                                    setup token; closed once a Super Admin exists)
-└── /verify/[publicId]               Check a signed plan: the page its QR code opens
+├── /verify/[publicId]               Check a signed plan: the page its QR code opens
+└── /result/[clearanceId]            A surveyor's Result sheet: the link in the approval email (its ?t= key)
 ```
 
 ## Every officer
@@ -59,6 +60,12 @@ Regularization
 │   ├── /ossg/regularization/new           Enter coordinates; numbers are given
 │   └── /ossg/regularization/[caseId]      One plan; change its shape, upload files and
 │                                          send it on while it is theirs
+├── Zonal Survey Officer, ZSO  (own areas)
+│   ├── /ossg/regularization               Plans waiting for them, and all plans
+│   ├── /ossg/regularization/map           Every plan on a map
+│   └── /ossg/regularization/[caseId]      Download, replace files, approve or return
+│                                          while it is theirs (the same as the
+│                                          Examination Officer, one step earlier)
 ├── Examination Officer  (own areas)
 │   ├── /ossg/regularization               Plans waiting for them, and all plans
 │   ├── /ossg/regularization/map           Every plan on a map

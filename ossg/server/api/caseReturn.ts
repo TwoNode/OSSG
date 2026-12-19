@@ -19,6 +19,7 @@ export const POST = withOssg(
   },
   {
     roles: [
+      "ZONAL_SURVEY_OFFICER",
       "EXAMINATION_OFFICER",
       "REVOCATION_OFFICER_2",
       "DIRECTOR_CADASTRAL",

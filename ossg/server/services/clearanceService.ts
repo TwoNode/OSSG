@@ -15,6 +15,7 @@ import type { CasePreview } from "@/ossg/domain/cases";
 import {
   FORMAT_OF_PROPERTY,
   MAX_CLEARANCE_PLANS,
+  mayAmendApproved,
   missingForApproval,
   type ClearanceDetail,
   type ClearanceFileKind,
@@ -46,6 +47,7 @@ import {
   matchPreview,
   pathOf,
   readCorners,
+  readCornersNoted,
   type CoordinatesInput,
 } from "@/ossg/server/services/parcels";
 import { getSetting } from "@/ossg/server/services/settingsService";
@@ -180,13 +182,22 @@ export async function asked(propertyType: PropertyType) {
   };
 }
 
+/** What each property type's plan number asks the officer for. */
+export async function askedAll(): Promise<Record<PropertyType, string[]>> {
+  const [plot, apartment] = await Promise.all([
+    asked("PLOT"),
+    asked("APARTMENT"),
+  ]);
+  return { PLOT: plot.asks, APARTMENT: apartment.asks };
+}
+
 /** What adding this plan would give, without saving it. */
 export async function previewPlan(
   actor: OssgActor,
   input: PlanInput
 ): Promise<CasePreview> {
   mustClearDirectly(actor);
-  const corners = readCorners(input.coordinates);
+  const { corners, repeats } = readCornersNoted(input.coordinates);
   const area = await locate(input.crs, corners);
   const [{ asks }, areaName, matched] = await Promise.all([
     asked(input.propertyType),
@@ -200,11 +211,14 @@ export async function previewPlan(
     // Clearance Officers have no areas.
     yours: true,
     asks,
-    warnings: matched.every((c) => c.match.kind === "registered")
-      ? [
-          "Every corner already has a pillar number. Check this parcel has not been cleared before.",
-        ]
-      : [],
+    warnings: [
+      ...repeats,
+      ...(matched.every((c) => c.match.kind === "registered")
+        ? [
+            "Every corner already has a pillar number. Check this parcel has not been cleared before.",
+          ]
+        : []),
+    ],
   };
 }
 
@@ -322,6 +336,18 @@ export async function getClearance(
   id: string
 ): Promise<ClearanceDetail> {
   await findReadable(actor, id);
+  return clearanceDetail(id, actor);
+}
+
+/**
+ * A direct Clearance as the screens and the Result sheet show it. `actor` only
+ * decides what the viewer may do (`can`); with none, nothing is offered. The
+ * caller has already checked who may read it.
+ */
+export async function clearanceDetail(
+  id: string,
+  actor: OssgActor | null
+): Promise<ClearanceDetail> {
   const found = await prisma.ossgClearance.findUniqueOrThrow({
     where: { id },
     include: {
@@ -347,6 +373,7 @@ export async function getClearance(
         areaName: await pathOf(found.stateId!, plan.areaId),
         pillarLabels: plan.pillarLabels,
         planNumber: plan.planNumber,
+        nameOnPlan: plan.nameOnPlan,
         allKnown: plan.allKnown,
         linked: plan.surfboardPlanId !== null,
         onMap: parcelOnMap(plan.crs as CrsCode, corners, plan.pillarLabels),
@@ -382,13 +409,20 @@ export async function getClearance(
           plans: plans.map((p) => ({
             position: p.position,
             kinds: p.files.map((f) => f.kind),
+            nameOnPlan: p.nameOnPlan,
           })),
         })
       : [],
     can: {
       edit: draft,
       correctSurcon:
-        !draft && (found.createdById === actor.id || actor.isSuperAdmin),
+        !draft &&
+        !!actor &&
+        (found.createdById === actor.id || actor.isSuperAdmin),
+      amend:
+        !draft && !!actor && mayAmendApproved(actor)
+          ? { asks: await askedAll() }
+          : null,
     },
   };
 }

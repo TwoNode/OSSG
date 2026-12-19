@@ -203,6 +203,25 @@ export default function ClearanceScreen() {
                 ossgFetch(`${base}/plans/${plan.id}`, { method: "DELETE" })
               )
             }
+            onName={(nameOnPlan) =>
+              void run("name", () =>
+                ossgFetch(`${base}/plans/${plan.id}/name`, {
+                  method: "PUT",
+                  body: { nameOnPlan },
+                })
+              )
+            }
+            amend={
+              data.can.amend
+                ? {
+                    asks: data.can.amend.asks,
+                    version: data.version,
+                    base,
+                    resultHref: `/ossg/clearance/${data.id}/result`,
+                    onSaved: load,
+                  }
+                : undefined
+            }
           />
         ))}
 

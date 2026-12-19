@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { contentMatches, fileProblem, MAX_DOCUMENT_BYTES } from "../documents";
+import {
+  contentMatches,
+  fileProblem,
+  latestOfEachKind,
+  MAX_DOCUMENT_BYTES,
+} from "../documents";
 import { hasReadableText, missingNumbers } from "../verification";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -37,5 +42,18 @@ describe("numbers on a drawing", () => {
 
   it("knows a scan has no text", () => {
     expect(hasReadableText("  \n ")).toBe(false);
+  });
+});
+
+describe("the latest file of each kind", () => {
+  it("keeps the first of each kind and drops the trail", () => {
+    const list = [
+      { id: "c2", kind: "PDF", version: 3 },
+      { id: "c1", kind: "PDF", version: 2 },
+      { id: "c0", kind: "PDF", version: 1 },
+      { id: "d1", kind: "CAD", version: 1 },
+    ];
+    expect(latestOfEachKind(list).map((d) => d.id)).toEqual(["c2", "d1"]);
+    expect(latestOfEachKind([])).toEqual([]);
   });
 });

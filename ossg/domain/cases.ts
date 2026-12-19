@@ -20,6 +20,7 @@ export const SERVICE_PATHS: Record<CaseService, string> = {
 
 export const CASE_STAGES = [
   "ZONAL",
+  "ZSO",
   "EXAMINATION",
   "REVOCATION_1",
   "REVOCATION_2",
@@ -31,7 +32,7 @@ export type CaseStage = (typeof CASE_STAGES)[number];
 
 /** Each service's stages, in the order a plan passes them. */
 export const FLOWS: Record<CaseService, CaseStage[]> = {
-  REGULARIZATION: ["ZONAL", "EXAMINATION", "SURVEYOR_GENERAL", "SIGNED"],
+  REGULARIZATION: ["ZONAL", "ZSO", "EXAMINATION", "SURVEYOR_GENERAL", "SIGNED"],
   REVOCATION: [
     "REVOCATION_1",
     "REVOCATION_2",
@@ -43,6 +44,7 @@ export const FLOWS: Record<CaseService, CaseStage[]> = {
 
 export const STAGE_LABELS: Record<CaseStage, string> = {
   ZONAL: "With Zonal Officer",
+  ZSO: "With Zonal Survey Officer",
   EXAMINATION: "With Examination Officer",
   REVOCATION_1: "With Revocation Officer 1",
   REVOCATION_2: "With Revocation Officer 2",
@@ -54,6 +56,7 @@ export const STAGE_LABELS: Record<CaseStage, string> = {
 /** The role that acts on a plan at each stage. A signed plan has none. */
 export const STAGE_ROLES: Record<CaseStage, OssgRoleName | null> = {
   ZONAL: "ZONAL_OFFICER",
+  ZSO: "ZONAL_SURVEY_OFFICER",
   EXAMINATION: "EXAMINATION_OFFICER",
   REVOCATION_1: "REVOCATION_OFFICER_1",
   REVOCATION_2: "REVOCATION_OFFICER_2",
@@ -87,7 +90,7 @@ export function returnTargets(
 
 /** The stages at which files may be put on a plan. */
 export const UPLOAD_STAGES: Record<CaseService, CaseStage[]> = {
-  REGULARIZATION: ["ZONAL", "EXAMINATION"],
+  REGULARIZATION: ["ZONAL", "ZSO", "EXAMINATION"],
   REVOCATION: ["REVOCATION_1"],
 };
 
@@ -145,7 +148,12 @@ export type CaseMap = { plans: MapPlan[]; total: number };
 
 /** The roles that open each service's plans. The Surveyor General opens both. */
 export const SERVICE_ROLES: Record<CaseService, OssgRoleName[]> = {
-  REGULARIZATION: ["ZONAL_OFFICER", "EXAMINATION_OFFICER", "SURVEYOR_GENERAL"],
+  REGULARIZATION: [
+    "ZONAL_OFFICER",
+    "ZONAL_SURVEY_OFFICER",
+    "EXAMINATION_OFFICER",
+    "SURVEYOR_GENERAL",
+  ],
   REVOCATION: [
     "REVOCATION_OFFICER_1",
     "REVOCATION_OFFICER_2",

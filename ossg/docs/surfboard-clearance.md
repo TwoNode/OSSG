@@ -43,14 +43,34 @@ by `source` (`DIRECT` or `SURFBOARD`). Every read of the direct route filters on
    pending"). Completing gives every pillar number and plan number and the
    Clearance Number in one `numberingTransaction`, or none. Where a corner
    matches several pillars the officer is shown the choices (`picks`).
+   **The name on each plan** is read from the first PDF of the plan the surveyor
+   submitted (fetched from Surfboard) just before the Clearance Officer's
+   approval; one that cannot be read leaves the approval refused until the officer
+   types it in the plan's **Name on plan N** box. It is shown with the plan and
+   printed on the Result sheet.
 5. **Written back.** Inside the approval transaction OSSG calls Surfboard's
    `complete` once for all the plans; if Surfboard refuses (a number is already
    taken) nothing is saved here and the officer can try again. The plan's number
    becomes the official one (the surveyor's own is kept in `previousPlanNumber`). When the corners were the plan's own
    pillars in order (the coordinates box was left empty), each pillar's
    `pillarNumber` is replaced too; pasted coordinates never change them. The
-   surveyor is emailed each plan's official number and pillar numbers, and the
+   surveyor is emailed each plan's official number and pillar numbers, a
+   **Download the Result sheet** button (the same sheet as the direct route; see
+   [`clearance.md`](clearance.md), "By email"), and the
    application's page in Surfboard shows both.
+
+## After approval
+
+The Clearance Officer's page for an approved application has a **Result sheet**
+button (the sheet opens ready to print) and **Change this plan** on each plan:
+name, property type and values, coordinates, with the plan number kept as a
+counter and pillar numbers kept by position ([`clearance.md`](clearance.md),
+"Changing an approved plan"). Saving writes every plan's current official number
+to Surfboard through the same `complete` call as approval, inside the
+transaction, so a refusal saves nothing. This relies on Surfboard accepting a
+second `complete` for an application that is already complete, with new numbers;
+that has been tested here against a stand-in only, so confirm it on Surfboard's
+side before using the change on a live application.
 
 ## Queries
 
@@ -98,6 +118,42 @@ application is with the officers (`OPEN_CLEARANCE`; Surfboard checks its own hol
 | Host adapters     | `host/receipts.ts`, `host/surfboardPlans.ts`, `host/surfboardClient.ts`                                                                                      |
 | Routes            | surveyor (called by Surfboard's server, signed) `/api/v1/partner/surfboard/clearance/*`; officers `/api/v1/ossg/surfboard-clearance/*`                       |
 | Pages             | surveyor `/surfboard/dashboard/clearance/*` (built in Surfboard's repository); officers `/ossg/clearance-applications/*` ([`access.md`](access.md))          |
+
+## Testing on staging
+
+A surveyor can apply only when **all** of these are true. The first two are on this
+side, the rest on Surfboard's.
+
+1. **OSSG allows applications.** The apply screen shows a list of blockers while
+   they are not: the Clearance revenue code is still the placeholder, or a state or
+   LGA has no abbreviation (the plan number cannot be written). The Super Admin sets
+   the revenue code in **Settings** and the abbreviations in **Areas**; the surveyor's
+   page then opens up. `ossg/scripts/check-surfboard-link.mjs` prints the same list.
+2. **The two sides agree on the secrets.** Surfboard's `OSSG_API_URL` is OSSG's
+   address, its `OSSG_PARTNER_SECRET` is OSSG's value of the same name, and OSSG's
+   `SURFBOARD_LINK_SECRET` is Surfboard's (a staging Surfboard behind Vercel's
+   sign-in also needs `SURFBOARD_PROTECTION_BYPASS` here). Surfboard shows the
+   Clearance menu only when both its variables are set. Run the script to check each
+   direction without signing in:
+
+   ```text
+   node ossg/scripts/check-surfboard-link.mjs <env-file>
+   ```
+
+   A right secret answers 200 and a wrong one 401. It changes nothing and prints no
+   secret.
+
+3. **The surveyor has an active Surfboard subscription.** The Clearance menu and every
+   change (apply, answer a query) need one; reading one's applications does not.
+4. **The surveyor's profile has a SURCON number** (the placeholder `SURCON_xxxxx`
+   counts as none) and at least one saved plan with a pillar table, plus a plan to
+   use as the Layout Plan.
+5. **Two real payment receipts.** The last step pastes a LASG and a Remita receipt
+   link, and Surfboard reads them (`checkReceiptPair`: payer, amount to the naira,
+   revenue code, status). Nothing on staging makes a receipt that passes, so the
+   **Submit** step can only be tried with a real, small payment (set a small
+   fee in Settings first) or against `fakeSurfboard.ts` in the tests. Everything
+   before it (choose, check, fee) works without one.
 
 ## Choices that are mine, to confirm
 

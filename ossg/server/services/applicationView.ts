@@ -40,6 +40,8 @@ export const NO_ABILITIES: ApplicationDetail["can"] = {
   refusal: null,
   query: false,
   close: false,
+  amend: null,
+  name: false,
 };
 
 const fileViews = (snapshot: PlanSnapshot): ApplicationFileView[] => {
@@ -119,6 +121,7 @@ export async function buildDetail(found: Loaded): Promise<ApplicationDetail> {
         surveyTitle: snapshot.surveyTitle,
         originalPlanNumber: snapshot.planNumber,
         planNumber: plan.planNumber,
+        nameOnPlan: plan.nameOnPlan,
         pillarLabels: plan.pillarLabels,
         ring: parcelOnMap(plan.crs as CrsCode, corners, plan.pillarLabels).ring,
         onImagery: onImagery(plan.crs as CrsCode, corners),
@@ -150,6 +153,7 @@ export async function buildDetail(found: Loaded): Promise<ApplicationDetail> {
       found.status === "APPROVED" &&
       !approvals.some((a) => a.role === "CLEARANCE_CHARTING"),
     can: { ...NO_ABILITIES },
+    resultUrl: null,
   };
 }
 

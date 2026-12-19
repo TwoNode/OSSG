@@ -2,12 +2,12 @@
  * The paper a surveyor is handed after a direct Clearance: a plain office sheet,
  * black on white in either theme.
  */
-import {
-  PROPERTY_TYPE_LABELS,
-  type ClearanceDetail,
-  type ClearancePlanView,
-} from "@/ossg/domain/clearance";
+import { PROPERTY_TYPE_LABELS } from "@/ossg/domain/clearance";
 import { OSSG_CONFIG } from "@/ossg/domain/config";
+import type {
+  ResultSheetData,
+  ResultSheetPlan,
+} from "@/ossg/domain/resultSheet";
 import { sqm } from "@/ossg/web/components/clearance/PlanCard";
 import { ParcelSnapshot } from "@/ossg/web/components/map/ParcelSnapshot";
 
@@ -36,7 +36,7 @@ function Facts({ rows }: { rows: [string, string | null][] }) {
   );
 }
 
-function Plan({ plan }: { plan: ClearancePlanView }) {
+function Plan({ plan }: { plan: ResultSheetPlan }) {
   return (
     <section className="mt-5 break-inside-avoid border-t border-black pt-3 print:mt-3 print:pt-2">
       <h2 className="mb-1 break-all text-base font-bold">
@@ -44,6 +44,7 @@ function Plan({ plan }: { plan: ClearancePlanView }) {
       </h2>
       <Facts
         rows={[
+          ["Name on the plan", plan.nameOnPlan],
           ["Property type", PROPERTY_TYPE_LABELS[plan.propertyType]],
           ...plan.values.map((v): [string, string] => [v.label, v.value]),
           ["Ward", plan.areaName],
@@ -80,7 +81,7 @@ function Plan({ plan }: { plan: ClearancePlanView }) {
   );
 }
 
-export function ResultSheet({ data }: { data: ClearanceDetail }) {
+export function ResultSheet({ data }: { data: ResultSheetData }) {
   const totalArea = data.plans.reduce((sum, p) => sum + p.areaSqm, 0);
 
   return (
@@ -106,7 +107,7 @@ export function ResultSheet({ data }: { data: ClearanceDetail }) {
           ["Surveyor", data.surveyorName],
           ["SURCON number", data.surconNumber],
           ["Company", data.surveyorCompany],
-          ["Clearance Officer", data.createdByName],
+          ["Clearance Officer", data.officerName],
         ]}
       />
 
@@ -123,7 +124,7 @@ export function ResultSheet({ data }: { data: ClearanceDetail }) {
         <div className="mt-10 flex justify-between gap-8 print:mt-8">
           <div className="w-56">
             <div className="border-b border-black" />
-            <p className="mt-1">{data.createdByName}</p>
+            <p className="mt-1">{data.officerName}</p>
             <p className="text-gray-600">Clearance Officer</p>
           </div>
           <div className="w-40">

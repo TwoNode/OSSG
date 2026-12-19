@@ -133,3 +133,72 @@ export async function issuePlanNumber(
     "The next 1,000 plan numbers are all in use. Raise the starting number."
   );
 }
+
+/**
+ * Writes a plan's number again after an officer changed its property type, its
+ * values or where it lies. The counter stays: only what depends on those (the
+ * values, and the LGA or LCDA abbreviation) is written again, in the format the
+ * settings give now. A plan that never had a number is given one. Throws when the
+ * new text is already another plan's number.
+ */
+export async function reissuePlanNumber(
+  tx: Tx,
+  actor: OssgActor,
+  input: IssuePlanNumberInput
+): Promise<{ number: string | null; before: string | null }> {
+  const { stateId, format, areaId, planRef, values } = input;
+  await lockRegister(tx, stateId);
+
+  const existing = await tx.ossgPlanNumber.findUnique({ where: { planRef } });
+  if (!existing) {
+    const issued = await issuePlanNumber(tx, actor, input);
+    return { number: issued?.number ?? null, before: null };
+  }
+
+  const setting = await getSetting("numbering.plan", tx);
+  const rule = setting.value[format];
+  if (!rule.enabled) {
+    throw new ValidationError(
+      { planNumber: ["This property type's plan number is switched off."] },
+      "This property type's plan number is switched off."
+    );
+  }
+  const names = await abbreviations(tx, stateId, areaId);
+  const text = planNumberText(rule.segments, {
+    ...names,
+    counter: existing.counter,
+    values,
+  });
+  if (!text.ok) {
+    throw new ValidationError({ planNumber: text.problems }, text.problems[0]);
+  }
+
+  if (text.number !== existing.number) {
+    const taken =
+      (await tx.ossgPlanNumber.findFirst({
+        where: { stateId, number: text.number, id: { not: existing.id } },
+        select: { id: true },
+      })) || (await isPlanNumberTaken(tx, text.number));
+    if (taken) {
+      throw new ConflictError(
+        `The plan number ${text.number} is already in use.`
+      );
+    }
+  }
+  if (text.number !== existing.number || areaId !== existing.areaId) {
+    await tx.ossgPlanNumber.update({
+      where: { id: existing.id },
+      data: { number: text.number, areaId },
+    });
+  }
+  if (text.number !== existing.number) {
+    await writeAudit(tx, actor, {
+      action: "PLAN_NUMBER_AMENDED",
+      entity: "Plan",
+      entityId: planRef,
+      before: { number: existing.number },
+      after: { number: text.number },
+    });
+  }
+  return { number: text.number, before: existing.number };
+}

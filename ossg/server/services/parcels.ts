@@ -24,13 +24,24 @@ export type CoordinatesInput = {
   picks?: Record<string, string>;
 };
 
-export function readCorners(text: string): Point[] {
-  const { corners, problems } = parseCoordinates(text);
+/**
+ * The corners, with the repeated ones already left out, and what to tell the
+ * officer about that. Saving and previewing read the same corners.
+ */
+export function readCornersNoted(text: string): {
+  corners: Point[];
+  repeats: string[];
+} {
+  const { corners, problems, repeats } = parseCoordinates(text);
   const all = problems.length ? problems : ringProblems(corners);
   if (all.length) {
     throw invalid("coordinates", all.slice(0, 3).join(" "));
   }
-  return corners;
+  return { corners, repeats };
+}
+
+export function readCorners(text: string): Point[] {
+  return readCornersNoted(text).corners;
 }
 
 /** The loaded area a parcel mostly lies in. */

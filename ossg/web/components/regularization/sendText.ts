@@ -2,6 +2,7 @@ import type { CaseStage } from "@/ossg/domain/cases";
 
 /** "Sent to …", by the stage a plan goes to. */
 export const SENT_TO: Partial<Record<CaseStage, string>> = {
+  ZSO: "the Zonal Survey Officer",
   EXAMINATION: "examination",
   REVOCATION_2: "Revocation Officer 2",
   DIRECTOR_CADASTRAL: "the Director Cadastral",

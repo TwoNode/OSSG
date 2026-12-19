@@ -89,7 +89,9 @@ describe("flags", () => {
 
 describe("the two workflows", () => {
   it("moves a plan along its own stages", () => {
-    expect(nextStage("REGULARIZATION", "ZONAL")).toBe("EXAMINATION");
+    expect(nextStage("REGULARIZATION", "ZONAL")).toBe("ZSO");
+    expect(nextStage("REGULARIZATION", "ZSO")).toBe("EXAMINATION");
+    expect(nextStage("REGULARIZATION", "EXAMINATION")).toBe("SURVEYOR_GENERAL");
     expect(nextStage("REVOCATION", "REVOCATION_2")).toBe("DIRECTOR_CADASTRAL");
     expect(nextStage("REVOCATION", "SIGNED")).toBeNull();
     expect(nextStage("REVOCATION", "ZONAL")).toBeNull();
@@ -106,6 +108,7 @@ describe("the two workflows", () => {
       "REVOCATION_2",
       "DIRECTOR_CADASTRAL",
     ]);
-    expect(returnTargets("REGULARIZATION", "EXAMINATION")).toEqual(["ZONAL"]);
+    expect(returnTargets("REGULARIZATION", "ZSO")).toEqual(["ZONAL"]);
+    expect(returnTargets("REGULARIZATION", "EXAMINATION")).toEqual(["ZSO"]);
   });
 });

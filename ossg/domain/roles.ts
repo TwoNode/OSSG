@@ -3,6 +3,7 @@ export const OSSG_ROLES = [
   "CLEARANCE_CHARTING",
   "CLEARANCE_OFFICER",
   "ZONAL_OFFICER",
+  "ZONAL_SURVEY_OFFICER",
   "EXAMINATION_OFFICER",
   "REVOCATION_OFFICER_1",
   "REVOCATION_OFFICER_2",
@@ -16,6 +17,7 @@ export const OSSG_ROLE_LABELS: Record<OssgRoleName, string> = {
   CLEARANCE_CHARTING: "Clearance Charting Officer",
   CLEARANCE_OFFICER: "Clearance Officer",
   ZONAL_OFFICER: "Zonal Officer",
+  ZONAL_SURVEY_OFFICER: "Zonal Survey Officer (ZSO)",
   EXAMINATION_OFFICER: "Examination Officer",
   REVOCATION_OFFICER_1: "Revocation Officer 1",
   REVOCATION_OFFICER_2: "Revocation Officer 2",
@@ -26,6 +28,7 @@ export const OSSG_ROLE_LABELS: Record<OssgRoleName, string> = {
 /** Roles whose officers work only inside the areas assigned to them. */
 export const AREA_ROLES: readonly OssgRoleName[] = [
   "ZONAL_OFFICER",
+  "ZONAL_SURVEY_OFFICER",
   "EXAMINATION_OFFICER",
   "REVOCATION_OFFICER_1",
   "REVOCATION_OFFICER_2",
@@ -46,7 +49,12 @@ export const OSSG_SERVICES = [
   {
     id: "regularization",
     title: "Regularization",
-    roles: ["ZONAL_OFFICER", "EXAMINATION_OFFICER", "SURVEYOR_GENERAL"],
+    roles: [
+      "ZONAL_OFFICER",
+      "ZONAL_SURVEY_OFFICER",
+      "EXAMINATION_OFFICER",
+      "SURVEYOR_GENERAL",
+    ],
   },
   {
     id: "revocation",

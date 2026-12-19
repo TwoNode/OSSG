@@ -222,6 +222,23 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(await prisma.ossgPillar.count()).toBe(4);
   });
 
+  it("leaves out a repeated corner, says so, and saves the shape without it", async () => {
+    // The first corner typed twice to close the ring: refused before.
+    const typed = `${plot(540000, 720000)}\n540000,720000\n540000,720000`;
+    const preview = await cases.previewCase(north, {
+      crs: "EPSG:26331",
+      coordinates: typed,
+    });
+    expect(preview.corners).toHaveLength(4);
+    expect(preview.warnings).toEqual([
+      "Line 7 repeats the corner before it, so it was left out.",
+    ]);
+
+    const saved = await create(north, typed);
+    expect(labels(saved)).toHaveLength(4);
+    expect(await prisma.ossgPillar.count()).toBe(4);
+  });
+
   it("keeps matching numbers and the plan number when the shape changes", async () => {
     const saved = await create(north, plot(540000, 720000));
     const changed = await cases.changeCoordinates(north, saved.id, {
@@ -329,7 +346,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     const sent = await submission.submitPlan(north, saved.id, before.version);
     expect(sent).toMatchObject({ sent: true, nobodyAssigned: true });
     const after = await cases.getCase(north, saved.id);
-    expect(after.stage).toBe("EXAMINATION");
+    expect(after.stage).toBe("ZSO");
     expect(after.verification?.current).toBe(true);
     expect(after.can).toEqual({
       changeCoordinates: false,
@@ -400,6 +417,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
 
   /** A plan with a passing drawing, sent to an examiner who is assigned. */
   const atExamination = async () => {
+    const zso = await officer("Zso", "West", "ZONAL_SURVEY_OFFICER");
     const examiner = await officer("Exam", "West", "EXAMINATION_OFFICER");
     const general = await officer("General", null, "SURVEYOR_GENERAL");
     const saved = await prepared();
@@ -410,7 +428,9 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
       await drawing(good(saved.planNumber!, labels(saved)))
     );
     await submission.submitPlan(north, saved.id, 1);
-    return { id: saved.id, saved, examiner, general };
+    // Zonal Officer, then the ZSO, then the Examination Officer.
+    await submission.approvePlan(zso, saved.id, await version(saved.id));
+    return { id: saved.id, saved, examiner, general, zso };
   };
 
   const titles = async (actor: Actor) =>
@@ -434,7 +454,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
       verification: null,
       signedCopy: false,
       can: { submit: true, approve: false },
-      next: "EXAMINATION",
+      next: "ZSO",
     });
     expect(row.cadId).toBeTruthy();
 
@@ -451,13 +471,13 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
 
     // Sent on: the examiner has it, with approval to give; the Zonal Officer's
     // "All plans" row has no buttons that change anything.
-    const examiner = await officer("Exam", "West", "EXAMINATION_OFFICER");
+    const examiner = await officer("Zso", "West", "ZONAL_SURVEY_OFFICER");
     await submission.submitPlan(north, saved.id, row.version);
     const theirs = (await cases.listCases(examiner, "waiting", 1)).rows[0];
     expect(theirs).toMatchObject({
       id: saved.id,
       can: { submit: false, approve: true },
-      next: "SURVEYOR_GENERAL",
+      next: "EXAMINATION",
       signedCopy: false,
     });
     expect((await cases.listCases(north, "waiting", 1)).total).toBe(0);
@@ -532,13 +552,44 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     ).toMatch(/&inline$/);
   });
 
+  it("gives a ZSO the plans of the areas assigned to them, and asks nobody else", async () => {
+    // "West" has the plan's area; "East" is another LGA.
+    const other = await officer("ZsoElsewhere", "East", "ZONAL_SURVEY_OFFICER");
+    const zso = await officer("ZsoWest", "West", "ZONAL_SURVEY_OFFICER");
+    const saved = await prepared();
+    await upload(
+      north,
+      saved.id,
+      "PDF",
+      await drawing(good(saved.planNumber!, labels(saved)))
+    );
+    const sent = await submission.submitPlan(north, saved.id, 1);
+    expect(sent).toMatchObject({ sent: true, nobodyAssigned: false });
+
+    expect((await cases.listCases(zso, "waiting", 1)).total).toBe(1);
+    expect((await cases.listCases(other, "waiting", 1)).total).toBe(0);
+    expect((await cases.getCase(zso, saved.id)).can).toMatchObject({
+      upload: true,
+      approve: true,
+      returnTo: ["ZONAL"],
+    });
+    // The other ZSO may read it (the plan is in the service) but not act on it.
+    expect((await cases.getCase(other, saved.id)).can).toMatchObject({
+      upload: false,
+      approve: false,
+      returnTo: [],
+    });
+    expect(await titles(zso)).toEqual(["A plan is waiting for you"]);
+    expect(await titles(other)).toEqual([]);
+  });
+
   it("approves to the Surveyor General, who may return to either stage", async () => {
     const { id, examiner, general } = await atExamination();
     expect((await cases.listCases(examiner, "waiting", 1)).total).toBe(1);
     expect((await cases.getCase(examiner, id)).can).toMatchObject({
       upload: true,
       approve: true,
-      returnTo: ["ZONAL"],
+      returnTo: ["ZSO"],
     });
 
     const approved = await submission.approvePlan(
@@ -550,7 +601,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect((await cases.getCase(general, id)).can).toMatchObject({
       approve: false,
       upload: false,
-      returnTo: ["ZONAL", "EXAMINATION"],
+      returnTo: ["ZONAL", "ZSO", "EXAMINATION"],
     });
     expect(await titles(general)).toEqual(["A plan is waiting for you"]);
 
@@ -571,9 +622,49 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     ]);
   });
 
-  it("passes examination again after a return to the Zonal Officer", async () => {
+  it("shows the Surveyor General only the latest file of each kind", async () => {
     const { id, saved, examiner, general } = await atExamination();
+    // A second PDF and a second CAD file: the officers keep seeing every version.
+    await upload(
+      examiner,
+      id,
+      "PDF",
+      await drawing(good(saved.planNumber!, labels(saved)))
+    );
+    await upload(examiner, id, "CAD", Buffer.from("0\nSECTION again"));
+    const seenByExaminer = (await cases.getCase(examiner, id)).documents;
+    expect(seenByExaminer.map((d) => `${d.kind} v${d.version}`)).toEqual([
+      "PDF v2",
+      "PDF v1",
+      "CAD v2",
+      "CAD v1",
+    ]);
+
+    await submission.approvePlan(examiner, id, await version(id));
+    const seenByGeneral = (await cases.getCase(general, id)).documents;
+    expect(seenByGeneral.map((d) => `${d.kind} v${d.version}`)).toEqual([
+      "PDF v2",
+      "CAD v2",
+    ]);
+  });
+
+  it("passes examination again after a return to the Zonal Officer", async () => {
+    const { id, saved, examiner, general, zso } = await atExamination();
+    // The Examination Officer may send it back one step only: to the ZSO.
+    await expect(
+      submission.returnCase(examiner, id, {
+        version: await version(id),
+        to: "ZONAL",
+        comment: "Too far back.",
+      })
+    ).rejects.toThrow(/cannot be returned there/);
     await submission.returnCase(examiner, id, {
+      version: await version(id),
+      to: "ZSO",
+      comment: "Check the eastern beacons.",
+    });
+    expect((await cases.getCase(zso, id)).stage).toBe("ZSO");
+    await submission.returnCase(zso, id, {
       version: await version(id),
       to: "ZONAL",
       comment: "Move the eastern beacons.",
@@ -588,6 +679,7 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     ).rejects.toThrow(/not with you/);
 
     await submission.submitPlan(north, id, await version(id));
+    await submission.approvePlan(zso, id, await version(id));
     const again = await cases.getCase(examiner, id);
     expect(again).toMatchObject({
       returned: false,

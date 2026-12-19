@@ -11,6 +11,7 @@ enum OssgRole {
   CLEARANCE_CHARTING
   CLEARANCE_OFFICER
   ZONAL_OFFICER
+  ZONAL_SURVEY_OFFICER
   EXAMINATION_OFFICER
   REVOCATION_OFFICER_1
   REVOCATION_OFFICER_2
@@ -225,6 +226,7 @@ enum OssgCaseService {
 
 enum OssgCaseStage {
   ZONAL
+  ZSO
   EXAMINATION
   SURVEYOR_GENERAL
   SIGNED
@@ -547,6 +549,9 @@ model OssgClearancePlan {
   areaSqm      Float
   areaId       String
   area         OssgAdminArea @relation(fields: [areaId], references: [id])
+  /// The name on the plan's PDF, read from it and written as it stands there.
+  /// Empty until read or typed; every plan needs one before it is approved.
+  nameOnPlan   String        @default("")
   /// Given at approval, one for each corner.
   pillarLabels String[]
   planNumber   String?
