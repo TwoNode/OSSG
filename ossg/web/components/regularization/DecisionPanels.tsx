@@ -17,6 +17,7 @@ import {
 
 const TARGETS: Partial<Record<CaseStage, string>> = {
   ZONAL: "Zonal Officer",
+  ZSO: "Zonal Survey Officer",
   EXAMINATION: "Examination Officer",
   REVOCATION_1: "Revocation Officer 1",
   REVOCATION_2: "Revocation Officer 2",
