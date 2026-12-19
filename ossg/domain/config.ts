@@ -7,7 +7,13 @@ export const OSSG_CONFIG = {
   resetPasswordPath: "/ossg/reset-password",
   apiPath: "/api/v1/ossg",
   logoPath: "/OSSG_Logo.png",
-  colors: { green: "#0F6B4F", dark: "#0A3B2D", deep: "#06251C" },
+  colors: {
+    green: "#0F6B4F",
+    dark: "#0A3B2D",
+    deep: "#06251C",
+    /** The caption under the name in the sidebar. */
+    gold: "#E9C46A",
+  },
   /** The boundary-layer state the Office works in. */
   homeState: "Lagos",
 } as const;

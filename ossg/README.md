@@ -82,7 +82,7 @@ New tables are named `Ossg*` and live in `prisma/schema/ossg.prisma`.
 |                      | `@/components/ui/card`                                | Card                                                                         |
 |                      | `@/components/ui/dialog`                              | Dialog                                                                       |
 |                      | `@/components/ui/dropdown-menu`                       | Account, setup and notification menus                                        |
-| `host/web/shell.ts`  | `@/components/sidebars/sidebar`                       | Sidebar                                                                      |
+| `host/web/shell.ts`  | `@/components/sidebars/sidebar`                       | Sidebar (also takes `railLayers`, `subtitle`, `subtitleColor`)               |
 |                      | `@/components/sidebars/menu`                          | Menu item type                                                               |
 |                      | `@/hooks/use-sidebar`, `@/hooks/use-store`            | Sidebar open and collapsed state                                             |
 |                      | `@/components/dashboard/ThemeToggle`                  | Light and dark switch                                                        |

@@ -6,6 +6,7 @@ import { OSSG_CONFIG } from "@/ossg/domain/config";
 import { ThemeToggle } from "@/ossg/host/web/shell";
 import { navPages } from "@/ossg/web/nav";
 import { useMe } from "@/ossg/web/session";
+import { HeaderColourLayers } from "@/ossg/web/components/ShellColourLayers";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationBell } from "./NotificationBell";
 import { SetupReminder } from "./SetupReminder";
@@ -29,9 +30,12 @@ export function OssgHeader({
 
   return (
     <header
-      className="print:hidden flex h-16 w-full shrink-0 items-center gap-1.5 px-2 shadow sm:gap-3 sm:px-6"
+      // `isolate` keeps the colour loop's layers behind the bar's own content.
+      className="print:hidden relative isolate flex h-16 w-full shrink-0 items-center gap-1.5 px-2 shadow sm:gap-3 sm:px-6"
+      // Painted first, and covered by the colour loop; it is what shows if that cannot be drawn.
       style={{ background: OSSG_CONFIG.colors.dark }}
     >
+      <HeaderColourLayers />
       <button
         type="button"
         onClick={onMenu}

@@ -208,6 +208,27 @@ areas, a password link, sign out).
 
 The Register screen is open to every officer and only reads.
 
+### The look of the shell
+
+The sidebar and the top bar carry two looks that blend into each other without
+stopping. **Option 1, "Survey contours":** a green rail with map contour lines and a
+dark green top bar. **Option 2, "Forest depth rail with an Emerald header":** a
+deeper rail lit from its top left corner and the brand-green top bar with a fine dot
+grid. The background drifts from Option 1 to Option 2 and back to Option 1, one round
+trip in 12 seconds, with a short rest at each end, for as long as the page is open.
+It is the same in the light and the dark theme.
+
+- It is drawn with two layers behind each bar; the second fades in and out over the
+  first. Only opacity moves, so the text is never redrawn. The styles are in
+  `ossg/web/shell-colours.css` and the layers in `ossg/web/components/ShellColourLayers.tsx`.
+  The length of the round trip is the one line `--ossg-loop-length`.
+- Someone whose system is set to reduce motion sees Option 1 and nothing moves.
+- Under the name in the sidebar a gold caption names the state the Office works for
+  (`LAGOS STATE`, from `OSSG_CONFIG.homeState`). It shows only while the sidebar is
+  open wide.
+- The entry for the page you are on is a soft white lift with a mint icon, not blue.
+- Nothing about this is printed: the sidebar and top bar are left off paper.
+
 ## Notifications
 
 Shown inside the platform only: no email, text or push. The bell counts what is
