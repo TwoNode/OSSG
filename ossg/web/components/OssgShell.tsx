@@ -26,10 +26,20 @@ import { signOut } from "@/ossg/web/signOut";
 import { OssgHeader } from "@/ossg/web/components/header/OssgHeader";
 import { ToastProvider } from "@/ossg/web/components/Toast";
 import { SidebarBackdrop } from "@/ossg/web/components/SidebarBackdrop";
+import { RailColourLayers } from "@/ossg/web/components/ShellColourLayers";
 
 const { colors } = OSSG_CONFIG;
 const SIDEBAR_WIDTH = " lg:w-[284px] ";
+// Painted first, and covered by the colour loop; it is what shows if that cannot be drawn.
 const RAIL = `linear-gradient(180deg, ${colors.dark} 0%, ${colors.deep} 100%)`;
+// The sidebar's active entry is tinted from the product's brand colour, which on
+// this shell would be Surfboard blue. A soft white lift, with a mint icon, suits
+// both colours of the loop.
+const ACTIVE_ENTRY = {
+  "--color-brand-primary": "rgba(255, 255, 255, 0.5)",
+  "--color-brand-primary-light": "#CDEFE0",
+} as React.CSSProperties;
+const CAPTION = `${OSSG_CONFIG.homeState} State`;
 
 /**
  * The same dashboard frame as Surfboard's admin and MDA screens (sidebar, header,
@@ -102,6 +112,7 @@ export function OssgShell({ children }: { children: React.ReactNode }) {
                   : SIDEBAR_WIDTH) +
                 " relative h-full shrink-0 transition-[width] duration-300 ease-in-out print:hidden"
               }
+              style={ACTIVE_ENTRY}
             >
               <Sidebar
                 items={items}
@@ -112,6 +123,9 @@ export function OssgShell({ children }: { children: React.ReactNode }) {
                 logoSrc={OSSG_CONFIG.logoPath}
                 enableRailCollapse={isDesktop}
                 railBackground={RAIL}
+                railLayers={<RailColourLayers />}
+                subtitle={CAPTION}
+                subtitleColor={colors.gold}
                 toggleColor={colors.green}
               />
             </div>
