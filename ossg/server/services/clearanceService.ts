@@ -326,6 +326,18 @@ export async function getClearance(
   id: string
 ): Promise<ClearanceDetail> {
   await findReadable(actor, id);
+  return clearanceDetail(id, actor);
+}
+
+/**
+ * A direct Clearance as the screens and the Result sheet show it. `actor` only
+ * decides what the viewer may do (`can`); with none, nothing is offered. The
+ * caller has already checked who may read it.
+ */
+export async function clearanceDetail(
+  id: string,
+  actor: OssgActor | null
+): Promise<ClearanceDetail> {
   const found = await prisma.ossgClearance.findUniqueOrThrow({
     where: { id },
     include: {
@@ -392,7 +404,9 @@ export async function getClearance(
     can: {
       edit: draft,
       correctSurcon:
-        !draft && (found.createdById === actor.id || actor.isSuperAdmin),
+        !draft &&
+        !!actor &&
+        (found.createdById === actor.id || actor.isSuperAdmin),
     },
   };
 }

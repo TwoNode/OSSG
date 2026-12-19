@@ -49,7 +49,9 @@ by `source` (`DIRECT` or `SURFBOARD`). Every read of the direct route filters on
    becomes the official one (the surveyor's own is kept in `previousPlanNumber`). When the corners were the plan's own
    pillars in order (the coordinates box was left empty), each pillar's
    `pillarNumber` is replaced too; pasted coordinates never change them. The
-   surveyor is emailed each plan's official number and pillar numbers, and the
+   surveyor is emailed each plan's official number and pillar numbers, a
+   **Download the Result sheet** button (the same sheet as the direct route; see
+   [`clearance.md`](clearance.md), "By email"), and the
    application's page in Surfboard shows both.
 
 ## Queries

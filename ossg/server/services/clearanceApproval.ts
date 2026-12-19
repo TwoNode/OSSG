@@ -13,6 +13,8 @@ import {
 } from "@/ossg/domain/clearance";
 import { feeForArea } from "@/ossg/domain/fees";
 import type { Point } from "@/ossg/domain/matching";
+import { sendApplicationEmail } from "@/ossg/server/applicationEmail";
+import { resultSheetUrl } from "@/ossg/server/resultLink";
 import type { OssgActor } from "@/ossg/server/withOssg";
 import { writeAudit } from "@/ossg/server/services/auditService";
 import {
@@ -46,7 +48,7 @@ export async function approveClearance(
   id: string,
   version: number
 ) {
-  return numberingTransaction(async (tx) => {
+  const result = await numberingTransaction(async (tx) => {
     const draft = await findDraft(actor, id, tx);
     if (draft.version !== version) throw changedDraft();
     // Holds the draft still: nothing can be added or removed from here on.
@@ -70,6 +72,7 @@ export async function approveClearance(
     let clearanceFee = 0;
     let chartingFee = 0;
     let versions = { tolerance: 0, numbering: 0 };
+    const given: string[] = [];
 
     for (const plan of plans) {
       let numbered;
@@ -99,6 +102,9 @@ export async function approveClearance(
           (plan.values as PlanValue[]).map((v) => [v.label, v.value])
         ),
       });
+      given.push(
+        `Plan ${plan.position}: plan number ${planNumber?.number ?? "not given"}. Pillar numbers ${numbered.pillars.map((p) => p.label).join(", ")}.`
+      );
       await tx.ossgClearancePlan.update({
         where: { id: plan.id },
         data: {
@@ -139,6 +145,27 @@ export async function approveClearance(
         chartingFee,
       },
     });
-    return { id, number };
+    return {
+      id,
+      number,
+      surveyorEmail: draft.surveyorEmail,
+      surveyorName: draft.surveyorName,
+      given,
+    };
   });
+  // Best effort, and only when the officer typed the surveyor's email.
+  if (result.surveyorEmail) {
+    await sendApplicationEmail({
+      to: result.surveyorEmail,
+      name: result.surveyorName ?? "",
+      subject: `Clearance approved: ${result.number}`,
+      lines: [
+        `Your Clearance was approved. Its Clearance Number is ${result.number}.`,
+        ...result.given,
+        "Your Result sheet is ready. Open it with the button below and save it as a PDF.",
+      ],
+      resultUrl: resultSheetUrl(id),
+    });
+  }
+  return { id: result.id, number: result.number };
 }
