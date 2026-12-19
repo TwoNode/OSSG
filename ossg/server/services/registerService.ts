@@ -241,3 +241,210 @@ export async function numberCorners(
     },
   };
 }
+
+export type RenumberInput = NumberCornersInput & {
+  /** The pillar number at each corner of the plan before the change, in order. */
+  previousLabels: string[];
+};
+
+/** What happened to a corner's pillar number when a plan's shape changed. */
+export type CornerOutcome = "kept" | "moved" | "registered" | "new";
+
+/**
+ * Numbers the corners of a plan whose shape an officer changed after approval
+ * (ossg/docs/clearance.md "Changing an approved plan"). Corners that match a
+ * registered pillar by place take its number, as `numberCorners` does. A corner
+ * that matches nothing takes over the number of the pillar the plan had at the
+ * same position, which moves to the new place, so changing coordinates without
+ * changing how many corners there are keeps every number. A shorter plan leaves
+ * the last numbers unused: they are never freed, so nothing else is given them.
+ * A longer plan gets new numbers for the extra corners. A pillar another plan
+ * also stands on is never moved.
+ */
+export async function renumberCorners(
+  tx: Tx,
+  actor: OssgActor,
+  input: RenumberInput
+) {
+  const corners = openRing(input.corners);
+  if (
+    corners.length < 3 ||
+    !corners.every(
+      (c) => Number.isFinite(c.easting) && Number.isFinite(c.northing)
+    )
+  ) {
+    throw new ValidationError(
+      { corners: "At least three corners with coordinates are needed" },
+      "At least three corners with coordinates are needed"
+    );
+  }
+
+  const { stateId, series, planRef, crs, previousLabels } = input;
+  await lockRegister(tx, stateId);
+  const tolerance = await getSetting("matching.tolerance", tx);
+  const numbering = await getSetting("numbering.pillar", tx);
+  const rule = numbering.value[PILLAR_SETTING_KEY[series]];
+
+  const ownUses = await tx.ossgPillarUse.findMany({
+    where: { planRef },
+    include: { pillar: true },
+  });
+  const otherUses = ownUses.length
+    ? await tx.ossgPillarUse.findMany({
+        where: {
+          pillarId: { in: ownUses.map((u) => u.pillarId) },
+          planRef: { not: planRef },
+        },
+        select: { pillarId: true },
+      })
+    : [];
+  const sharedWithOthers = new Set(otherUses.map((u) => u.pillarId));
+
+  // The plan's own pillar at each old corner, if this plan alone stands on it.
+  const seen = new Set<string>();
+  const movable = previousLabels.map((label) => {
+    const pillar = ownUses.find((u) => u.pillar.label === label)?.pillar;
+    if (
+      !pillar ||
+      pillar.series !== series ||
+      sharedWithOthers.has(pillar.id) ||
+      seen.has(pillar.id)
+    ) {
+      return undefined;
+    }
+    seen.add(pillar.id);
+    return pillar;
+  });
+
+  const nearby = await findNearbyPillars(
+    tx,
+    { stateId, crs, corners },
+    tolerance.value
+  );
+  const match = matchCorners(corners, nearby, tolerance.value, input.picks);
+  const byId = new Map(nearby.map((p) => [p.id, p]));
+  const ambiguous = match.corners.flatMap((corner, i) =>
+    corner.kind === "ambiguous"
+      ? [
+          {
+            corner: i,
+            candidates: corner.candidates.map((id) => ({
+              id,
+              label: byId.get(id)!.label,
+            })),
+          },
+        ]
+      : []
+  );
+  if (ambiguous.length) throw new AmbiguousCornersError(ambiguous);
+
+  const claimed = new Set<string>();
+  for (const corner of match.corners) {
+    if (corner.kind === "registered") claimed.add(corner.pillarId);
+  }
+  const free = (pillar: (typeof movable)[number]) =>
+    !!pillar && !claimed.has(pillar.id);
+
+  // A new place first takes the number the plan had at the same position, then
+  // any number the plan has left over, then a new number.
+  const slotPillar: ((typeof movable)[number] | undefined)[] =
+    match.newPoints.map(() => undefined);
+  const firstCorner = match.newPoints.map((_, slot) =>
+    match.corners.findIndex((c) => c.kind === "new" && c.slot === slot)
+  );
+  const taken = new Set<string>();
+  slotPillar.forEach((_, slot) => {
+    const pillar = movable[firstCorner[slot]];
+    if (pillar && free(pillar) && !taken.has(pillar.id)) {
+      slotPillar[slot] = pillar;
+      taken.add(pillar.id);
+    }
+  });
+  const leftover = movable.filter((p) => free(p) && !taken.has(p!.id));
+  slotPillar.forEach((pillar, slot) => {
+    if (pillar) return;
+    const next = leftover.shift();
+    if (next) {
+      slotPillar[slot] = next;
+      taken.add(next.id);
+    }
+  });
+
+  const slots: { id: string; label: string; reused: boolean }[] = [];
+  for (const [slot, point] of match.newPoints.entries()) {
+    const reuse = slotPillar[slot];
+    if (reuse) {
+      await tx.ossgPillar.update({
+        where: { id: reuse.id },
+        data: {
+          crs,
+          easting: point.easting,
+          northing: point.northing,
+          freedAt: null,
+        },
+      });
+      slots.push({ id: reuse.id, label: reuse.label, reused: true });
+    } else {
+      const made = await takeNumber(tx, input, point, rule);
+      slots.push({ id: made.id, label: made.label, reused: false });
+    }
+  }
+
+  const pillars = match.corners.map((corner, i) => {
+    if (corner.kind === "new") {
+      const slot = slots[corner.slot];
+      return {
+        corner: i,
+        pillarId: slot.id,
+        label: slot.label,
+        outcome: (slot.reused ? "moved" : "new") as CornerOutcome,
+      };
+    }
+    const pillar = byId.get((corner as { pillarId: string }).pillarId)!;
+    return {
+      corner: i,
+      pillarId: pillar.id,
+      label: pillar.label,
+      outcome: (previousLabels[i] === pillar.label
+        ? "kept"
+        : "registered") as CornerOutcome,
+    };
+  });
+
+  const used = [...new Set(pillars.map((p) => p.pillarId))];
+  const unused = [
+    ...new Set(
+      ownUses
+        .filter((u) => !used.includes(u.pillarId))
+        .map((u) => u.pillar.label)
+    ),
+  ];
+  await tx.ossgPillarUse.deleteMany({ where: { planRef } });
+  await tx.ossgPillarUse.createMany({
+    data: used.map((pillarId) => ({ planRef, pillarId })),
+  });
+
+  await writeAudit(tx, actor, {
+    action: "PILLARS_RENUMBERED",
+    entity: "Plan",
+    entityId: planRef,
+    before: { numbers: [...new Set(previousLabels)] },
+    after: {
+      series,
+      numbers: [...new Set(pillars.map((p) => p.label))],
+      added: slots.filter((s) => !s.reused).map((s) => s.label),
+      moved: slots.filter((s) => s.reused).map((s) => s.label),
+      unused,
+    },
+  });
+
+  return {
+    pillars,
+    shared: match.shared,
+    unused,
+    versions: {
+      tolerance: tolerance.version,
+      numbering: numbering.version,
+    },
+  };
+}

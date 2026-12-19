@@ -32,6 +32,8 @@ export const fake = {
   spentRrrs: new Set<string>(),
   /** What the receipt check answers next. */
   receipt: { rrr: "RRR-1", amount: 0 },
+  /** When true, no PDF can be read, so the officer has to type the names. */
+  unreadablePdfs: false,
   /** Set to make the next call of this name fail, to test the compensation. */
   failNext: null as
     null | "holdPlans" | "completeHold" | "releaseHold" | "markLinked",
@@ -47,6 +49,7 @@ export const fake = {
     this.spentRrrs.clear();
     this.receipt = { rrr: "RRR-1", amount: 0 };
     this.failNext = null;
+    this.unreadablePdfs = false;
     this.calls = [];
   },
   touch(id: string) {
@@ -81,6 +84,10 @@ export const surfboardPlansModule = {
     ),
 
   planFileLink: async (stored: string) => `https://files.test/${stored}`,
+
+  /** A drawing that carries a name a test can read: see `titleBlockOf`. */
+  planPdfBytes: async (stored: string): Promise<Buffer | null> =>
+    fake.unreadablePdfs ? null : Buffer.from(`%PDF ${stored}\nNAME: Ada Owner`),
 
   surveyorContact: async (userId: string) => fake.surveyors.get(userId) ?? null,
 
@@ -230,4 +237,13 @@ export const receiptsModule = {
       rrrUsedInSurfboard: fake.spentRrrs.has(fake.receipt.rrr),
     };
   },
+};
+
+/**
+ * A stand-in for reading the title block: a test drawing carries its name as a
+ * line "NAME: ...". Anything else cannot be read.
+ */
+export const titleBlockOf = async (pdf: Buffer) => {
+  const found = /NAME: ([^\n]+)/.exec(pdf.toString());
+  return { text: "", name: found ? found[1].trim() : null, planNumber: null };
 };

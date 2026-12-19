@@ -8,6 +8,8 @@ import { Button } from "@/ossg/host/web/ui";
 import type { ApplicationDetail } from "@/ossg/domain/applicationViews";
 import { errorText, ossgFetch, OssgApiError } from "@/ossg/web/apiClient";
 import { ApplicationBody } from "@/ossg/web/components/application/ApplicationBody";
+import { AmendPlanPanel } from "@/ossg/web/components/clearance/AmendPlanPanel";
+import { PlanNameBox } from "@/ossg/web/components/clearance/PlanNameBox";
 import { ConfirmButton } from "@/ossg/web/components/ConfirmButton";
 import { Notice, PageHeading, Panel } from "@/ossg/web/components/ui";
 
@@ -67,6 +69,20 @@ export default function ReviewScreen() {
     }
   }
 
+  /** Does it, shows what went wrong if it did, and reads the application again. */
+  async function act(action: () => Promise<unknown>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  }
+
   async function open(planId: string, kind: "PDF" | "CAD", index: number) {
     try {
       const { url } = await ossgFetch<{ url: string }>(
@@ -84,16 +100,59 @@ export default function ReviewScreen() {
       <PageHeading
         title="Clearance application"
         action={
-          <Button asChild variant="outline">
-            <Link href="/ossg/clearance-applications">All applications</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {detail?.resultUrl && (
+              <Button asChild>
+                <a href={detail.resultUrl} target="_blank" rel="noreferrer">
+                  Result sheet
+                </a>
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href="/ossg/clearance-applications">All applications</Link>
+            </Button>
+          </div>
         }
       />
       {error && <Notice>{error}</Notice>}
       {!detail ? (
         !error && <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
-        <ApplicationBody detail={detail} onFile={open}>
+        <ApplicationBody
+          detail={detail}
+          onFile={open}
+          planExtra={(plan) => (
+            <>
+              {can?.name && (
+                <PlanNameBox
+                  key={plan.nameOnPlan}
+                  position={plan.position}
+                  current={plan.nameOnPlan}
+                  disabled={busy}
+                  onSave={(nameOnPlan) =>
+                    void act(() =>
+                      ossgFetch(
+                        `/surfboard-clearance/${id}/plans/${plan.id}/name`,
+                        { method: "PUT", body: { nameOnPlan } }
+                      )
+                    )
+                  }
+                />
+              )}
+              {can?.amend && detail.resultUrl && (
+                <AmendPlanPanel
+                  key={plan.id}
+                  plan={plan}
+                  asks={can.amend.asks}
+                  version={detail.version}
+                  base={`/surfboard-clearance/${id}`}
+                  resultHref={detail.resultUrl}
+                  onSaved={load}
+                />
+              )}
+            </>
+          )}
+        >
           {(detail.status === "SUBMITTED" || detail.status === "QUERIED") &&
             (can?.approveAs || can?.query || can?.close || can?.refusal) && (
               <Panel title="Your decision">

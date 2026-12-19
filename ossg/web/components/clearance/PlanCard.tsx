@@ -8,11 +8,17 @@ import {
   type ClearancePlanView,
   type ClearanceStatus,
   type PlanValue,
+  type PropertyType,
 } from "@/ossg/domain/clearance";
 import { DOCUMENT_KINDS, DOCUMENT_RULES } from "@/ossg/domain/documents";
 import { ConfirmButton } from "@/ossg/web/components/ConfirmButton";
 import { FileSlot } from "@/ossg/web/components/FileSlot";
 import { PlanMap } from "@/ossg/web/components/map/PlanMap";
+import {
+  AmendPlanPanel,
+  type AmendablePlan,
+} from "@/ossg/web/components/clearance/AmendPlanPanel";
+import { PlanNameBox } from "@/ossg/web/components/clearance/PlanNameBox";
 import { PlanSketch } from "@/ossg/web/components/regularization/PlanSketch";
 import { Panel } from "@/ossg/web/components/ui";
 
@@ -31,6 +37,8 @@ export function PlanCard({
   onUpload,
   onDownload,
   onRemove,
+  onName,
+  amend,
 }: {
   plan: ClearancePlanView;
   status: ClearanceStatus;
@@ -40,6 +48,16 @@ export function PlanCard({
   onUpload: (kind: "PDF" | "CAD", file: File) => void;
   onDownload: (fileId: string) => void;
   onRemove: () => void;
+  /** Saves a typed name (a draft, before it is approved). */
+  onName?: (name: string) => void;
+  /** Changing the approved plan: what its plan number asks for, and where to save. */
+  amend?: {
+    asks: Record<PropertyType, string[]>;
+    version: number;
+    base: string;
+    resultHref: string;
+    onSaved: () => Promise<void>;
+  };
 }) {
   const [showMap, setShowMap] = useState(false);
   const shapes = useMemo(
@@ -64,6 +82,12 @@ export function PlanCard({
       {plan.planNumber && (
         <p className="mb-3 break-all font-mono text-base font-semibold">
           {plan.planNumber}
+        </p>
+      )}
+      {plan.nameOnPlan && !canEdit && (
+        <p className="mb-3 text-sm">
+          Name on the plan:{" "}
+          <span className="font-medium">{plan.nameOnPlan}</span>
         </p>
       )}
       {plan.linked && (
@@ -104,6 +128,18 @@ export function PlanCard({
           />
         ))}
       </div>
+      {canEdit && onName && (
+        <PlanNameBox
+          key={plan.nameOnPlan}
+          position={plan.position}
+          current={plan.nameOnPlan}
+          disabled={!!busy}
+          onSave={onName}
+        />
+      )}
+      {amend && (
+        <AmendPlanPanel key={plan.id} plan={plan as AmendablePlan} {...amend} />
+      )}
       {canEdit && (
         <div className="mt-4">
           <ConfirmButton

@@ -63,6 +63,7 @@ export async function approveClearance(
       plans: plans.map((p) => ({
         position: p.position,
         kinds: p.files.map((f) => f.kind),
+        nameOnPlan: p.nameOnPlan,
       })),
     });
     if (missing.length) throw new ConflictError(missing[0]);

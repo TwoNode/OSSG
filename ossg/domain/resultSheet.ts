@@ -19,6 +19,8 @@ export type ResultSheetPlan = {
   areaName: string;
   pillarLabels: string[];
   planNumber: string | null;
+  /** The name on the plan's PDF, as written there. */
+  nameOnPlan: string;
   /** The corners where they fall on Google's imagery, not closed. */
   onImagery: LonLat[];
 };
@@ -53,6 +55,7 @@ export const sheetFromClearance = (d: ClearanceDetail): ResultSheetData => ({
     areaName: p.areaName,
     pillarLabels: p.pillarLabels,
     planNumber: p.planNumber,
+    nameOnPlan: p.nameOnPlan,
     onImagery: p.onImagery,
   })),
 });

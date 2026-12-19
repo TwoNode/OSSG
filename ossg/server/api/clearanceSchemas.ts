@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CLEARANCE_FILE_KINDS,
+  LONGEST_PLAN_NAME,
   PROPERTY_TYPES,
   SURCON_PATTERN,
 } from "@/ossg/domain/clearance";
@@ -36,6 +37,23 @@ const planFields = {
 };
 
 export const planSchema = z.object(planFields).strict();
+
+/** Changing an approved plan: the coordinates may be left out to keep the corners. */
+export const amendSchema = z
+  .object({
+    version: z.number().int().min(1),
+    propertyType: z.enum(PROPERTY_TYPES),
+    values: z.record(z.string().max(40), z.string().max(40)).optional(),
+    nameOnPlan: z.string().trim().min(1).max(LONGEST_PLAN_NAME),
+    crs: coordinateFields.crs.optional(),
+    coordinates: z.string().max(40_000).optional(),
+    picks: coordinateFields.picks,
+  })
+  .strict();
+
+export const planNameSchema = z
+  .object({ nameOnPlan: z.string().trim().min(1).max(LONGEST_PLAN_NAME) })
+  .strict();
 
 export const fileSchema = {
   kind: z.enum(CLEARANCE_FILE_KINDS),
