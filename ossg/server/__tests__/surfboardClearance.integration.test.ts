@@ -49,6 +49,7 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
   let apply: typeof import("@/ossg/server/services/applicationService");
   let review: typeof import("@/ossg/server/services/applicationReview");
   let locks: typeof import("@/ossg/server/services/planLocks");
+  let resultSheets: typeof import("@/ossg/server/services/resultSheetService");
   let direct: typeof import("@/ossg/server/services/clearanceService");
   let toLonLat: typeof import("@/lib/geo/crs").utmToLonLat;
   let layoutId: string;
@@ -147,6 +148,8 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
     apply = await import("@/ossg/server/services/applicationService");
     review = await import("@/ossg/server/services/applicationReview");
     locks = await import("@/ossg/server/services/planLocks");
+    resultSheets = await import("@/ossg/server/services/resultSheetService");
+    process.env.JWT_SECRET = "a-test-secret-for-the-result-link";
     direct = await import("@/ossg/server/services/clearanceService");
     toLonLat = (await import("@/lib/geo/crs")).utmToLonLat;
 
@@ -424,6 +427,22 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
     expect(told?.text).toContain(
       `plan number ${after.plans[0].planNumber}. Pillar numbers ${after.plans[0].pillarLabels.join(", ")}.`
     );
+    // The mail carries the link that opens the Result sheet without an account.
+    const link = told!.text.match(/Download the Result sheet: (\S+)/)?.[1];
+    expect(link).toBeTruthy();
+    const token = new URL(link!).searchParams.get("t")!;
+    const sheet = await resultSheets.publicResultSheet(id, token);
+    expect(sheet).toMatchObject({
+      number: done.number,
+      officerName: "bayo Officer",
+    });
+    expect(sheet.plans.map((p) => p.planNumber)).toEqual([
+      after.plans[0].planNumber,
+    ]);
+    expect(sheet.plans[0].pillarLabels).toEqual(after.plans[0].pillarLabels);
+    await expect(
+      resultSheets.publicResultSheet(id, "0".repeat(64))
+    ).rejects.toThrow(/not found/i);
 
     const plan = fake.plans.get(a)!;
     expect(plan.planNumber).toBe(after.plans[0].planNumber);

@@ -41,6 +41,19 @@ read it.
    itself every 15 seconds, so a Clearance approved in another window appears
    without a reload.
 
+   **By email.** When the Clearance is approved the surveyor is emailed, if the
+   officer typed their email (or the lookup found it): the Clearance Number, each
+   plan's number and pillar numbers, and a **Download the Result sheet** button.
+   The button opens `/result/{id}?t=…` on this site. That page needs no sign-in:
+   the link carries a keyed hash of the Clearance's id (`server/resultLink.ts`,
+   keyed with the server's `JWT_SECRET`), so it cannot be guessed and nothing is
+   stored. It answers only for an approved Clearance, shows the same sheet, and
+   opens the print window as the list's button does. A wrong link and an
+   unapproved Clearance give the same "does not open a Result sheet" answer. The
+   page sends no referrer, so the link is not passed on to the map tile servers.
+   Without `JWT_SECRET` no link is made and the email goes without the button. The
+   mail is best effort: the officer can still print the sheet from the list.
+
    **Printing and the phone drawer.** Everything around the sheet (sidebar,
    header, toasts, and the dim layer behind the phone drawer) is left off paper.
    The dim layer matters: it is hidden on desktop widths only, and a printed page
@@ -91,4 +104,3 @@ A surveyor who later adds the plan in Surfboard is linked to it by [`link-back.m
 
 - A Clearance map viewer: each plan has Show map; the viewer of all Clearance
   plans comes with phase 5.
-- Emailing the surveyor: the officer prints the result sheet.

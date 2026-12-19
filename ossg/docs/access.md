@@ -12,7 +12,8 @@ Anyone
 ├── /ossg/reset-password             Set or reset a password
 ├── /ossg/setup                      First-run setup: create the first Super Admin (needs the
 │                                    setup token; closed once a Super Admin exists)
-└── /verify/[publicId]               Check a signed plan: the page its QR code opens
+├── /verify/[publicId]               Check a signed plan: the page its QR code opens
+└── /result/[clearanceId]            A surveyor's Result sheet: the link in the approval email (its ?t= key)
 ```
 
 ## Every officer

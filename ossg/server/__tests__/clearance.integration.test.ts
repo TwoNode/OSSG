@@ -25,6 +25,16 @@ vi.mock("@/ossg/host/storage", () => ({
   removeFile: async (key: string) => void files.delete(key),
 }));
 
+const mails = vi.hoisted(
+  () => [] as { to: string; subject: string; text: string }[]
+);
+vi.mock("@/ossg/host/mail", () => ({
+  sendMail: async (mail: { to: string; subject: string; text: string }) => {
+    mails.push(mail);
+  },
+  getSiteUrl: () => "http://localhost",
+}));
+
 const SURCON = "SURCON_DC7a1";
 
 /** Surfboard's surveyors: one account, found by its SURCON number. */
@@ -238,6 +248,52 @@ describe.skipIf(!url)("OSSG direct Clearance", () => {
     ]);
     expect(report.rows[0].receipt?.fileName).toBe("RECEIPT.pdf");
     await expect(addPlan(id, 540100)).rejects.toThrow("already approved");
+  });
+
+  it("emails the surveyor the numbers and a link to the Result sheet, when an email was typed", async () => {
+    process.env.JWT_SECRET = "a-test-secret-for-the-result-link";
+    const withEmail = await service.createClearance(officer, {
+      ...details(),
+      surveyorName: "Sade Bello",
+      surveyorEmail: "sade@dc.test.local",
+    });
+    await upload(officer, withEmail.id, "RECEIPT", undefined, "%PDF mail-1");
+    const plan = await addPlan(withEmail.id, 540000, "1");
+    await upload(officer, withEmail.id, "PDF", plan.id, "%PDF drawing");
+    await upload(officer, withEmail.id, "CAD", plan.id, "0\nSECTION");
+
+    const { number } = await approve(withEmail.id);
+    const sent = mails.findLast((m) => m.to === "sade@dc.test.local");
+    expect(sent?.subject).toBe(`Clearance approved: ${number}`);
+    expect(sent?.text).toContain("Hi Sade Bello,");
+    expect(sent?.text).toContain("Plan 1: plan number ZL/D/SN/WE/1/3/1.");
+    const link = sent!.text.match(/Download the Result sheet: (\S+)/)?.[1];
+    expect(link).toContain(`/result/${withEmail.id}?t=`);
+
+    const sheets = await import("@/ossg/server/services/resultSheetService");
+    const token = new URL(link!).searchParams.get("t")!;
+    const sheet = await sheets.publicResultSheet(withEmail.id, token);
+    expect(sheet).toMatchObject({
+      number,
+      surveyorName: "Sade Bello",
+      officerName: `${officer.firstName} ${officer.lastName}`,
+    });
+    expect(sheet.plans[0].pillarLabels).toHaveLength(4);
+    await expect(
+      sheets.publicResultSheet(withEmail.id, "0".repeat(64))
+    ).rejects.toThrow(/not found/i);
+
+    // No email typed: nobody is mailed, and a draft has no sheet at all.
+    const before = mails.length;
+    await approve(await draft("mail-2", 540100));
+    expect(mails.length).toBe(before);
+    const open = await service.createClearance(officer, details());
+    await expect(
+      sheets.publicResultSheet(
+        open.id,
+        (await import("@/ossg/server/resultLink")).resultToken(open.id)!
+      )
+    ).rejects.toThrow(/not found/i);
   });
 
   it("will not approve a draft that lacks something, or has changed", async () => {

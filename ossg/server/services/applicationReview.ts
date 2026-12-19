@@ -31,6 +31,7 @@ import {
 import { OSSG_ROLE_LABELS } from "@/ossg/domain/roles";
 import type { OssgActor } from "@/ossg/server/withOssg";
 import { sendApplicationEmail } from "@/ossg/server/applicationEmail";
+import { resultSheetUrl } from "@/ossg/server/resultLink";
 import { writeAudit } from "@/ossg/server/services/auditService";
 import { APPLICATION_PAGE_SIZE } from "@/ossg/server/services/applicationService";
 import { parcelOnMap } from "@/ossg/server/services/mapService";
@@ -406,8 +407,10 @@ export async function approveApplication(
         `Your Clearance application was approved. Its Clearance Number is ${result.number}.`,
         ...result.given,
         "The official plan numbers are now on your plans.",
+        "Your Result sheet is ready. Open it with the button below and save it as a PDF.",
       ],
       path: surveyorPath(id),
+      resultUrl: resultSheetUrl(id),
     });
   }
   return { id, number: result.number, finished: result.finished };

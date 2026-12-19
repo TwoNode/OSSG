@@ -349,3 +349,4 @@ need Super Admin; `cases` needs a Regularization role.
 | `revocations/[caseId]/table`              | PUT                                        |
 | `revocations/[caseId]/plan-number`        | PUT                                        |
 | `verify/[publicId]` (no sign-in)          | GET                                        |
+| `result/[clearanceId]` (no sign-in)       | GET                                        |
