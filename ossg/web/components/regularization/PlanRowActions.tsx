@@ -17,6 +17,10 @@ import {
 } from "@/ossg/domain/cases";
 import { errorText, ossgFetch } from "@/ossg/web/apiClient";
 import { ConfirmButton } from "@/ossg/web/components/ConfirmButton";
+import {
+  PdfViewerDialog,
+  type PdfView,
+} from "@/ossg/web/components/PdfViewerDialog";
 import { Notice } from "@/ossg/web/components/ui";
 import { sentText } from "@/ossg/web/components/regularization/sendText";
 import { VerificationResult } from "@/ossg/web/components/regularization/VerificationResult";
@@ -68,6 +72,7 @@ export function PlanRowActions({
 }) {
   const [busy, setBusy] = useState("");
   const [showing, setShowing] = useState(false);
+  const [viewing, setViewing] = useState<PdfView | null>(null);
   const [detail, setDetail] = useState<CaseDetail>();
   const [detailError, setDetailError] = useState("");
 
@@ -100,24 +105,18 @@ export function PlanRowActions({
     }
   }
 
-  /** Opens the drawing in a new tab; the tab is opened first so a pop-up blocker lets it through. */
+  /** Opens the drawing on this page, fitted to the frame, with a Download button. */
   const viewPdf = () =>
     run("pdf", async () => {
-      const tab = window.open("about:blank", "_blank");
-      try {
-        const url = await link(
-          `/cases/${row.id}/documents/${row.pdfId}?view=1`
-        );
-        if (tab) {
-          tab.opener = null;
-          tab.location.href = url;
-        } else {
-          window.location.assign(url);
-        }
-      } catch (e) {
-        tab?.close();
-        throw e;
-      }
+      const src = await link(`/cases/${row.id}/documents/${row.pdfId}?view=1`);
+      setViewing({
+        title: `${row.planNumber ?? "Plan"} drawing`,
+        src,
+        onDownload: () =>
+          void link(`/cases/${row.id}/documents/${row.pdfId}`)
+            .then((url) => window.location.assign(url))
+            .catch((e) => onOutcome({ error: errorText(e) })),
+      });
     });
 
   const save = (what: string, path: string) =>
@@ -147,6 +146,9 @@ export function PlanRowActions({
 
   return (
     <div className="px-3 pb-3">
+      {viewing && (
+        <PdfViewerDialog view={viewing} onClose={() => setViewing(null)} />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"

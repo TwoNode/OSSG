@@ -12,6 +12,10 @@ import {
 import { errorText, ossgFetch } from "@/ossg/web/apiClient";
 import { uploadFile } from "@/ossg/web/uploadFile";
 import { FileSlot } from "@/ossg/web/components/FileSlot";
+import {
+  PdfViewerDialog,
+  type PdfView,
+} from "@/ossg/web/components/PdfViewerDialog";
 import { Notice, Panel } from "@/ossg/web/components/ui";
 import { VerificationResult } from "@/ossg/web/components/regularization/VerificationResult";
 
@@ -31,6 +35,7 @@ export function DocumentsPanel({
 }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [viewing, setViewing] = useState<PdfView | null>(null);
   const { verification } = plan;
 
   async function run(what: string, action: () => Promise<unknown>) {
@@ -58,8 +63,28 @@ export function DocumentsPanel({
     }
   }
 
+  /** The drawing opens on this page, whole page in the frame, with a Download button. */
+  async function view(documentId: string, fileName: string) {
+    setError("");
+    try {
+      const { url } = await ossgFetch<{ url: string }>(
+        `/cases/${plan.id}/documents/${documentId}?view=1`
+      );
+      setViewing({
+        title: fileName,
+        src: url,
+        onDownload: () => void download(documentId),
+      });
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   return (
     <Panel title="Drawing files">
+      {viewing && (
+        <PdfViewerDialog view={viewing} onClose={() => setViewing(null)} />
+      )}
       {error && <Notice>{error}</Notice>}
       <div className="space-y-4">
         {DOCUMENT_KINDS.map((kind) => (
@@ -74,6 +99,7 @@ export function DocumentsPanel({
                 : undefined
             }
             onDownload={download}
+            onView={kind === "PDF" ? view : undefined}
             disabled={!!busy}
             busy={busy === kind}
           />

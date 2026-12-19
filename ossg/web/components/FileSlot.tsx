@@ -23,6 +23,7 @@ export function FileSlot({
   files,
   onPick,
   onDownload,
+  onView,
   uploadLabel,
   disabled,
   busy,
@@ -33,6 +34,8 @@ export function FileSlot({
   /** Left out when this officer may not upload. */
   onPick?: (file: File) => void;
   onDownload: (fileId: string) => void;
+  /** When given, each file shows "View PDF" (it opens on this page) in place of "Download". */
+  onView?: (fileId: string, fileName: string) => void;
   /** Read out for the file input; defaults to "Upload <title>". */
   uploadLabel?: string;
   disabled?: boolean;
@@ -60,13 +63,23 @@ export function FileSlot({
                   Version {f.version} · {size(f.sizeBytes)} · {f.uploadedByName}
                 </span>
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => onDownload(f.id)}
-              >
-                Download
-              </Button>
+              {onView ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onView(f.id, f.fileName)}
+                >
+                  View PDF
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onDownload(f.id)}
+                >
+                  Download
+                </Button>
+              )}
             </li>
           ))}
         </ul>

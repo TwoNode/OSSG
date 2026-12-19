@@ -43,8 +43,9 @@ export function CollectionToolbar({
   lead?: React.ReactNode;
   search?: SearchSpec;
   filters?: FilterSpec[];
-  view: ViewMode;
-  onView: (mode: ViewMode) => void;
+  /** Left out where the page always shows one layout (the "Waiting for me" cards). */
+  view?: ViewMode;
+  onView?: (mode: ViewMode) => void;
   /** "134 plans" */
   summary?: string;
 }) {
@@ -85,9 +86,11 @@ export function CollectionToolbar({
             ))}
           </select>
         ))}
-        <div className="ml-auto">
-          <ViewToggle value={view} onChange={onView} />
-        </div>
+        {view && onView && (
+          <div className="ml-auto">
+            <ViewToggle value={view} onChange={onView} />
+          </div>
+        )}
       </div>
 
       {(active.length > 0 || searching || summary) && (
