@@ -18,9 +18,11 @@ describe("cases", () => {
 
   it("returns a plan only to an earlier stage", () => {
     expect(returnTargets("REGULARIZATION", "ZONAL")).toEqual([]);
-    expect(returnTargets("REGULARIZATION", "EXAMINATION")).toEqual(["ZONAL"]);
+    expect(returnTargets("REGULARIZATION", "ZSO")).toEqual(["ZONAL"]);
+    expect(returnTargets("REGULARIZATION", "EXAMINATION")).toEqual(["ZSO"]);
     expect(returnTargets("REGULARIZATION", "SURVEYOR_GENERAL")).toEqual([
       "ZONAL",
+      "ZSO",
       "EXAMINATION",
     ]);
     expect(returnTargets("REGULARIZATION", "SIGNED")).toEqual([]);

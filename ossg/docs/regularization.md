@@ -1,24 +1,38 @@
 # Regularization (phase 2)
 
-A Zonal Officer prepares a plan, an Examination Officer checks it and the
-Surveyor General signs it. No fee, and Surfboard plays no part.
+A Zonal Officer prepares a plan, the Zonal Survey Officer (ZSO) and then the
+Examination Officer check it, and the Surveyor General signs it. No fee, and
+Surfboard plays no part.
 
 ## Stages
 
-| Stage                    | Who                              | May do                                                                                     |
-| :----------------------- | :------------------------------- | :----------------------------------------------------------------------------------------- |
-| With Zonal Officer       | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, type the name if it was not read, submit |
-| With Examination Officer | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment                                      |
-| With Surveyor General    | Surveyor General                 | Sign, or return to either earlier stage                                                    |
-| Signed                   | nobody                           | The signed file is downloaded and checked by its QR code                                   |
+| Stage                     | Who                              | May do                                                                                      |
+| :------------------------ | :------------------------------- | :------------------------------------------------------------------------------------------ |
+| With Zonal Officer        | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, type the name if it was not read, submit  |
+| With Zonal Survey Officer | ZSO of the plan's area           | Replace CAD or PDF, approve, or return with a comment (the same as the Examination Officer) |
+| With Examination Officer  | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment                                       |
+| With Surveyor General     | Surveyor General                 | Sign, or return to either earlier stage                                                     |
+| Signed                    | nobody                           | The signed file is downloaded and checked by its QR code                                    |
 
-A plan returned to the Zonal Officer passes examination again.
+A plan returned to the Zonal Officer passes the ZSO and the Examination Officer
+again. The ZSO is a role with area coverage like the Zonal Officer's: the Super
+Admin gives each ZSO their areas on the officer's screen, and a plan waits for the
+ZSO of its area. Plans already with the Examination Officer when the ZSO was added
+stay there.
 
 ## Rules
 
 - **Area.** The boundary layer decides: the area with the largest overlap, then
   the lowest id. The officer responsible is the one assigned to the narrowest
   area around it (ward, then LCDA, LGA, state). Nobody else may act on it.
+- **Repeated corners** are left out, not refused. A line with the same easting
+  and northing as the corner before it (a closing point typed twice is the usual
+  case) is dropped when the coordinates are read, and "Check coordinates" tells the
+  officer which lines were left out. Saving reads the same corners, so what the
+  officer sees is what is saved. A single closing point equal to the first is
+  how a ring is normally closed and is not mentioned. A point that comes back
+  later in the list, not next to itself, is still a shape problem and is refused as
+  crossing sides. The same reading serves the Clearance Officer's plans.
 - **Numbers** are given when the plan is created, inside one transaction with it.
   Changing the shape later keeps matching pillar numbers, numbers new corners and
   frees unused ones. The plan number stays, even if the area changes.
@@ -42,7 +56,10 @@ A plan returned to the Zonal Officer passes examination again.
 
 - **Coordinates** are projected metres in EPSG:26331 or EPSG:26332, typed, pasted
   from AutoCAD or loaded from a CSV.
-- **Files** are private. Each upload is a new version with its SHA-256.
+- **Files** are private. Each upload is a new version with its SHA-256. The officers
+  before the Surveyor General see every version, newest first. The **Surveyor General
+  sees only the newest PDF and the newest CAD file**, with no trail of earlier uploads
+  (`latestOfEachKind`, applied when the plan is read). The older versions are kept.
 
 ## The drawing check
 
@@ -66,19 +83,36 @@ is accepted short; without the note the full number is needed
 ## The plans lists
 
 **Waiting for me** and **All plans** (the same two tabs for Revocation) work without
-opening each plan. Each row shows the plan number, the name, the area, the stage and
-the drawing's last check ("Drawing passed 98%", "failed", "needs a look", "not
-checked", "(out of date)" when the plan changed after it), with these buttons:
+opening each plan.
 
-| Button               | Where                     | Does                                                                    |
-| :------------------- | :------------------------ | :---------------------------------------------------------------------- |
-| View PDF             | both tabs                 | Opens the newest drawing in a new tab (a link that works for 5 minutes) |
-| Download CAD         | both tabs                 | Saves the newest CAD file                                               |
-| Download signed copy | both tabs, once signed    | Only for the roles that may download a signed plan                      |
-| View on map          | both tabs                 | Opens the map viewer on that plan (`?plan=`), zoomed and its popup open |
-| View check           | both tabs, once checked   | Opens the full result under the row (see below)                         |
-| Check and send       | Waiting, first stage only | Asks "Send ... to ...?", then checks the drawing and sends it on        |
-| Approve and send on  | Waiting, middle stages    | The same question, then approves and sends it on                        |
+**Waiting for me** shows each plan whole, as its own page shows it: the parcel and
+pillar table, the drawing files, the check result, the history and the buttons that
+send it on, return it or (for the Surveyor General) sign it. It is laid out like the
+charting cards in Surfboard's officer panel, one card per plan, with an **Open on its
+own page** link on each. An action on a card works as on the page, and a plan that
+moves on leaves the tab. This tab has no list or grid switch.
+
+**All plans** keeps the list (or grid). Each row shows the plan number, the name, the
+area, the stage and the drawing's last check ("Drawing passed 98%", "failed", "needs
+a look", "not checked", "(out of date)" when the plan changed after it), with these
+buttons:
+
+| Button               | Where                   | Does                                                                    |
+| :------------------- | :---------------------- | :---------------------------------------------------------------------- |
+| View PDF             | All plans               | Opens the newest drawing in a pop-up on the same page (see below)       |
+| Download CAD         | All plans               | Saves the newest CAD file                                               |
+| Download signed copy | All plans, once signed  | Only for the roles that may download a signed plan                      |
+| View on map          | All plans               | Opens the map viewer on that plan (`?plan=`), zoomed and its popup open |
+| View check           | All plans, once checked | Opens the full result under the row (see below)                         |
+| Check and send       | All plans, first stage  | Asks "Send ... to ...?", then checks the drawing and sends it on        |
+| Approve and send on  | All plans, later stages | The same question, then approves and sends it on                        |
+
+**View PDF** never opens another tab. A drawing opens in a pop-up over the page (the
+browser's own PDF viewer in a frame, so the officer can page, zoom, search and print),
+fitted to the page to begin with, with **Download** and **Close** at the top (Escape
+also closes it). It is the same on a plan's own page and on a card, where the PDF's
+**Download** link became **View PDF**; the CAD file still downloads. The link behind
+it works for five minutes and is made when the pop-up opens.
 
 - The Surveyor General signs on the plan's own screen, where the signature and the
   drawing are seen: there is no signing button on a row.
@@ -108,9 +142,11 @@ checked again.
 
 ## Approving and returning
 
-- The Examination Officer approves or returns. Approving checks the drawing again,
-  so a replaced file that fails cannot go on.
-- The Surveyor General returns to the Zonal Officer or to the Examination Officer.
+- The ZSO and the Examination Officer approve or return. Approving checks the
+  drawing again, so a replaced file that fails cannot go on. Each may return a plan
+  one step: the ZSO to the Zonal Officer, the Examination Officer to the ZSO.
+- The Surveyor General returns to the Zonal Officer, the ZSO or the Examination
+  Officer.
 - A return needs a comment. The plan is marked "Returned", comes first in the
   queue of whoever holds it, and they are told.
 - The Super Admin keeps a list of saved comments (Settings); an officer picks from

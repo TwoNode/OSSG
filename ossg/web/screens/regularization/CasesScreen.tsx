@@ -25,6 +25,7 @@ import { StageBadge } from "@/ossg/web/components/regularization/StageBadge";
 import { useDebouncedValue } from "@/ossg/web/useDebouncedValue";
 import { useLiveList } from "@/ossg/web/useLiveList";
 import { useViewMode } from "@/ossg/web/useViewMode";
+import { CaseView } from "@/ossg/web/screens/regularization/CaseScreen";
 import { Collection } from "@/ossg/web/components/collection/Collection";
 import { CollectionToolbar } from "@/ossg/web/components/collection/CollectionToolbar";
 import { waitingMayHaveChanged } from "@/ossg/web/waiting";
@@ -181,8 +182,9 @@ function List({ service }: { service: CaseService }) {
               setParams({ stage: value || null, page: null }),
           },
         ]}
-        view={view}
-        onView={setView}
+        // "Waiting for me" is always the full plan on a card; only "All plans" has a list and a grid.
+        view={queue === "all" ? view : undefined}
+        onView={queue === "all" ? setView : undefined}
         summary="Updates by itself every few seconds."
       />
       {error && <Notice>{error}</Notice>}
@@ -190,75 +192,81 @@ function List({ service }: { service: CaseService }) {
         {outcome.error && <Notice>{outcome.error}</Notice>}
         {outcome.done && <Notice tone="success">{outcome.done}</Notice>}
       </div>
-      <Collection
-        rows={list?.rows}
-        view={view}
-        keyOf={(row) => row.id}
-        empty={
-          q || stage
-            ? "No plan matches that."
-            : queue === "waiting"
-              ? "Nothing is waiting for you."
-              : "No plans yet."
-        }
-        renderRow={(row) => {
-          const check = checkLabel(row);
-          return (
-            <>
-              <Link
-                href={href(row)}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 hover:bg-muted"
-              >
-                <span className="min-w-0">
-                  <span className="block break-all font-mono text-sm font-semibold">
-                    {row.planNumber ?? "No plan number"}
+      {queue === "waiting" ? (
+        <WaitingCards
+          rows={list?.rows}
+          empty={
+            q || stage ? "No plan matches that." : "Nothing is waiting for you."
+          }
+          onChanged={() => void changed()}
+        />
+      ) : (
+        <Collection
+          rows={list?.rows}
+          view={view}
+          keyOf={(row) => row.id}
+          empty={q || stage ? "No plan matches that." : "No plans yet."}
+          renderRow={(row) => {
+            const check = checkLabel(row);
+            return (
+              <>
+                <Link
+                  href={href(row)}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 hover:bg-muted"
+                >
+                  <span className="min-w-0">
+                    <span className="block break-all font-mono text-sm font-semibold">
+                      {row.planNumber ?? "No plan number"}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {row.nameOnPlan || NAME_NOT_READ} · {row.areaName} ·{" "}
+                      {new Date(row.updatedAt).toLocaleDateString()}
+                    </span>
+                    <span
+                      className={`block text-xs ${CHECK_TONES[check.tone]}`}
+                    >
+                      {check.text}
+                    </span>
+                  </span>
+                  <StageBadge stage={row.stage} returned={row.returned} />
+                </Link>
+                {actions(row)}
+              </>
+            );
+          }}
+          renderCard={(row) => {
+            const check = checkLabel(row);
+            return (
+              <div className="flex h-full flex-col">
+                <Link
+                  href={href(row)}
+                  className="flex flex-1 flex-col gap-1.5 p-3 hover:bg-muted"
+                >
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 break-all font-mono text-sm font-semibold">
+                      {row.planNumber ?? "No plan number"}
+                    </span>
+                  </span>
+                  <span>
+                    <StageBadge stage={row.stage} returned={row.returned} />
+                  </span>
+                  <span className="block break-words text-sm">
+                    {row.nameOnPlan || NAME_NOT_READ}
                   </span>
                   <span className="block text-sm text-muted-foreground">
-                    {row.nameOnPlan || NAME_NOT_READ} · {row.areaName} ·{" "}
+                    {row.areaName} ·{" "}
                     {new Date(row.updatedAt).toLocaleDateString()}
                   </span>
                   <span className={`block text-xs ${CHECK_TONES[check.tone]}`}>
                     {check.text}
                   </span>
-                </span>
-                <StageBadge stage={row.stage} returned={row.returned} />
-              </Link>
-              {actions(row)}
-            </>
-          );
-        }}
-        renderCard={(row) => {
-          const check = checkLabel(row);
-          return (
-            <div className="flex h-full flex-col">
-              <Link
-                href={href(row)}
-                className="flex flex-1 flex-col gap-1.5 p-3 hover:bg-muted"
-              >
-                <span className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 break-all font-mono text-sm font-semibold">
-                    {row.planNumber ?? "No plan number"}
-                  </span>
-                </span>
-                <span>
-                  <StageBadge stage={row.stage} returned={row.returned} />
-                </span>
-                <span className="block break-words text-sm">
-                  {row.nameOnPlan || NAME_NOT_READ}
-                </span>
-                <span className="block text-sm text-muted-foreground">
-                  {row.areaName} ·{" "}
-                  {new Date(row.updatedAt).toLocaleDateString()}
-                </span>
-                <span className={`block text-xs ${CHECK_TONES[check.tone]}`}>
-                  {check.text}
-                </span>
-              </Link>
-              {actions(row)}
-            </div>
-          );
-        }}
-      />
+                </Link>
+                {actions(row)}
+              </div>
+            );
+          }}
+        />
+      )}
       {list && (
         <Pager
           page={page}
@@ -267,6 +275,42 @@ function List({ service }: { service: CaseService }) {
           onPage={(next) => setParams({ page: String(next) })}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * "Waiting for me": each plan is shown whole, as its own page shows it (the
+ * parcel, the drawing files with View PDF, the check, and the buttons that move
+ * it on), so an officer can work down the queue without opening each one. A card
+ * is drawn again when the plan's version changes.
+ */
+function WaitingCards({
+  rows,
+  empty,
+  onChanged,
+}: {
+  rows: CaseListRow[] | undefined;
+  empty: string;
+  onChanged: () => void;
+}) {
+  if (!rows) {
+    return <p className="text-sm text-muted-foreground">Loading…</p>;
+  }
+  if (rows.length === 0) {
+    return <p className="text-sm text-muted-foreground">{empty}</p>;
+  }
+  return (
+    <div className="space-y-6">
+      {rows.map((row) => (
+        <section
+          key={`${row.id}:${row.version}`}
+          aria-label={row.planNumber ?? "Plan"}
+          className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5"
+        >
+          <CaseView caseId={row.id} embedded onChanged={onChanged} />
+        </section>
+      ))}
     </div>
   );
 }

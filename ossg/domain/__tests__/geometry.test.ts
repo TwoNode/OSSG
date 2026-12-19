@@ -14,7 +14,11 @@ describe("reading coordinates", () => {
   it("reads a CSV by its headings, whatever their order", () => {
     const csv =
       "Pillar No,Northing (m),Easting (m)\nA,720000,540000\nB,720000,540020\nC,720030,540020\nD,720030,540000\n";
-    expect(parseCoordinates(csv)).toEqual({ corners: square, problems: [] });
+    expect(parseCoordinates(csv)).toEqual({
+      corners: square,
+      problems: [],
+      repeats: [],
+    });
   });
 
   it("reads AutoCAD point listings and passes other lines over", () => {
@@ -34,6 +38,57 @@ describe("reading coordinates", () => {
       .map((p, i) => `PB${i + 1} ${p.easting} ${p.northing}`)
       .join("\r\n");
     expect(parseCoordinates(text).corners).toEqual(square);
+  });
+
+  it("leaves out a corner that repeats the one before, and says which line", () => {
+    const text = [square[0], square[1], square[1], square[2], square[3]]
+      .map((p) => `${p.easting} ${p.northing}`)
+      .join("\n");
+    const read = parseCoordinates(text);
+    expect(read.corners).toEqual(square);
+    expect(read.problems).toEqual([]);
+    expect(read.repeats).toEqual([
+      "Line 3 repeats the corner before it, so it was left out.",
+    ]);
+  });
+
+  it("reads a closing point written twice as one closing point", () => {
+    // Corner 9 and corner 1 were refused as "the same" before this.
+    const text = [...square, square[0], square[0]]
+      .map((p) => `${p.easting} ${p.northing}`)
+      .join("\n");
+    const read = parseCoordinates(text);
+    expect(read.corners).toEqual(square);
+    expect(ringProblems(read.corners)).toEqual([]);
+    expect(read.repeats).toEqual([
+      "Line 6 repeats the corner before it, so it was left out.",
+    ]);
+  });
+
+  it("does not call a single closing point a repeat", () => {
+    const text = [...square, square[0]]
+      .map((p) => `${p.easting} ${p.northing}`)
+      .join("\n");
+    expect(parseCoordinates(text).repeats).toEqual([]);
+  });
+
+  it("says every line when several repeat, and counts past five", () => {
+    // Line 1 is the first corner; the repeats of the second start at line 3.
+    const typed = (repeats: number) =>
+      [square[0], square[1], ...Array(repeats).fill(square[1]), square[2]]
+        .concat(square[3])
+        .map((p) => `${p.easting} ${p.northing}`)
+        .join("\n");
+    expect(parseCoordinates(typed(2)).repeats).toEqual([
+      "Lines 3 and 4 repeat the corner before them, so they were left out.",
+    ]);
+    expect(parseCoordinates(typed(3)).repeats).toEqual([
+      "Lines 3, 4 and 5 repeat the corner before them, so they were left out.",
+    ]);
+    expect(parseCoordinates(typed(7)).repeats).toEqual([
+      "Lines 3, 4, 5, 6, 7 and 2 more repeat the corner before them, so they were left out.",
+    ]);
+    expect(parseCoordinates(typed(7)).corners).toEqual(square);
   });
 
   it("names the line that is wrong", () => {
