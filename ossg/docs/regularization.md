@@ -50,7 +50,10 @@ A plan returned to the Zonal Officer passes examination again.
 
 - **Coordinates** are projected metres in EPSG:26331 or EPSG:26332, typed, pasted
   from AutoCAD or loaded from a CSV.
-- **Files** are private. Each upload is a new version with its SHA-256.
+- **Files** are private. Each upload is a new version with its SHA-256. The officers
+  before the Surveyor General see every version, newest first. The **Surveyor General
+  sees only the newest PDF and the newest CAD file**, with no trail of earlier uploads
+  (`latestOfEachKind`, applied when the plan is read). The older versions are kept.
 
 ## The drawing check
 

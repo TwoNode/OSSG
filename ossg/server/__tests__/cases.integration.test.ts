@@ -588,6 +588,32 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     ]);
   });
 
+  it("shows the Surveyor General only the latest file of each kind", async () => {
+    const { id, saved, examiner, general } = await atExamination();
+    // A second PDF and a second CAD file: the officers keep seeing every version.
+    await upload(
+      examiner,
+      id,
+      "PDF",
+      await drawing(good(saved.planNumber!, labels(saved)))
+    );
+    await upload(examiner, id, "CAD", Buffer.from("0\nSECTION again"));
+    const seenByExaminer = (await cases.getCase(examiner, id)).documents;
+    expect(seenByExaminer.map((d) => `${d.kind} v${d.version}`)).toEqual([
+      "PDF v2",
+      "PDF v1",
+      "CAD v2",
+      "CAD v1",
+    ]);
+
+    await submission.approvePlan(examiner, id, await version(id));
+    const seenByGeneral = (await cases.getCase(general, id)).documents;
+    expect(seenByGeneral.map((d) => `${d.kind} v${d.version}`)).toEqual([
+      "PDF v2",
+      "CAD v2",
+    ]);
+  });
+
   it("passes examination again after a return to the Zonal Officer", async () => {
     const { id, saved, examiner, general } = await atExamination();
     await submission.returnCase(examiner, id, {
