@@ -3,7 +3,7 @@
 /** The plan\u2019s drawing files: upload, download, and the result of the check. */
 import { useState } from "react";
 import { Button } from "@/ossg/host/web/ui";
-import type { CaseDetail, VerificationView } from "@/ossg/domain/cases";
+import type { CaseDetail } from "@/ossg/domain/cases";
 import {
   DOCUMENT_KINDS,
   DOCUMENT_RULES,
@@ -13,6 +13,7 @@ import { errorText, ossgFetch } from "@/ossg/web/apiClient";
 import { uploadFile } from "@/ossg/web/uploadFile";
 import { FileSlot } from "@/ossg/web/components/FileSlot";
 import { Notice, Panel } from "@/ossg/web/components/ui";
+import { VerificationResult } from "@/ossg/web/components/regularization/VerificationResult";
 
 const upload = (caseId: string, kind: DocumentKind, file: File) =>
   uploadFile(file, DOCUMENT_RULES[kind], {
@@ -20,18 +21,6 @@ const upload = (caseId: string, kind: DocumentKind, file: File) =>
     finish: `/cases/${caseId}/documents`,
     fields: { kind },
   });
-
-const RESULTS: Record<
-  VerificationView["status"],
-  { tone: "success" | "error" | "warning"; label: string }
-> = {
-  PASSED: { tone: "success", label: "The drawing passed the check." },
-  FAILED: { tone: "error", label: "The drawing failed the check." },
-  NEEDS_REVIEW: {
-    tone: "warning",
-    label: "The drawing needs to be checked by eye.",
-  },
-};
 
 export function DocumentsPanel({
   plan,
@@ -92,28 +81,7 @@ export function DocumentsPanel({
 
         {verification && (
           <div className="border-t border-border pt-3">
-            {verification.current ? (
-              <Notice tone={RESULTS[verification.status].tone}>
-                <p className="font-semibold">
-                  {RESULTS[verification.status].label}
-                  {verification.score != null &&
-                    ` Bearings and distances match ${verification.score}%.`}
-                </p>
-                {verification.problems.length > 0 && (
-                  <ul className="mt-1 list-disc pl-5">
-                    {verification.problems.map((p) => (
-                      <li key={p} className="break-words">
-                        {p}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Notice>
-            ) : (
-              <Notice tone="warning">
-                The plan changed after the drawing was checked.
-              </Notice>
-            )}
+            <VerificationResult result={verification} />
             {plan.can.upload && (
               <Button
                 size="sm"

@@ -35,6 +35,13 @@ const legendOf = (service: CaseService) => [
 export function CasesMap({ service }: { service: CaseService }) {
   const [data, setData] = useState<CaseMap>();
   const [error, setError] = useState("");
+  // "View on map" on a list row comes here with ?plan=<id>.
+  const [focusId, setFocusId] = useState<string>();
+  useEffect(() => {
+    setFocusId(
+      new URLSearchParams(window.location.search).get("plan") ?? undefined
+    );
+  }, []);
 
   useEffect(() => {
     ossgFetch<CaseMap>(`/cases/map?service=${service}`)
@@ -92,6 +99,7 @@ export function CasesMap({ service }: { service: CaseService }) {
         label="Map of all plans"
         className="h-[calc(100dvh-17rem)] min-h-[22rem]"
         viewer
+        focusId={focusId}
       />
     </div>
   );

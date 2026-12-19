@@ -14,10 +14,38 @@ import { UserPlus } from "lucide-react";
 import { errorText, ossgFetch } from "@/ossg/web/apiClient";
 import { useMe } from "@/ossg/web/session";
 import { OfficerForm } from "./OfficerForm";
-import { fieldClass, Notice, PageHeading } from "@/ossg/web/components/ui";
+import { Notice, PageHeading } from "@/ossg/web/components/ui";
+import { Collection } from "@/ossg/web/components/collection/Collection";
+import { CollectionToolbar } from "@/ossg/web/components/collection/CollectionToolbar";
+import { useViewMode } from "@/ossg/web/useViewMode";
+import { useToast } from "@/ossg/web/components/Toast";
 import { useUrlSearch } from "@/ossg/web/useUrlSearch";
-import type { OfficerView } from "@/ossg/domain/officers";
-import { OSSG_ROLE_LABELS } from "@/ossg/domain/roles";
+import {
+  filterOfficers,
+  OFFICER_STATUS_LABELS,
+  officerStatus,
+  SUPER_ADMIN_FILTER,
+  type OfficerStatus,
+  type OfficerView,
+} from "@/ossg/domain/officers";
+import { OSSG_ROLE_LABELS, OSSG_ROLES } from "@/ossg/domain/roles";
+
+const ROLE_OPTIONS = [
+  { value: SUPER_ADMIN_FILTER, label: "Super Admin" },
+  ...OSSG_ROLES.map((r) => ({ value: r, label: OSSG_ROLE_LABELS[r] })),
+];
+const STATUS_OPTIONS = (
+  Object.keys(OFFICER_STATUS_LABELS) as OfficerStatus[]
+).map((value) => ({ value, label: OFFICER_STATUS_LABELS[value] }));
+
+const rolesText = (o: OfficerView) =>
+  [
+    ...(o.isSuperAdmin ? ["Super Admin"] : []),
+    ...o.roles.map((r) => OSSG_ROLE_LABELS[r]),
+  ].join(", ") || "No role";
+
+const initials = (o: OfficerView) =>
+  `${o.firstName[0] ?? ""}${o.lastName[0] ?? ""}`.toUpperCase();
 
 export default function OfficersScreen() {
   return (
@@ -31,9 +59,14 @@ function Officers() {
   const me = useMe();
   const [params, setParams] = useUrlSearch();
   const q = params.get("q") ?? "";
+  const role =
+    ROLE_OPTIONS.find((r) => r.value === params.get("role"))?.value ?? "";
+  const status =
+    STATUS_OPTIONS.find((r) => r.value === params.get("status"))?.value ?? "";
+  const [view, setView] = useViewMode("officers", "officers");
   const [officers, setOfficers] = useState<OfficerView[] | null>(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const toast = useToast();
   /** "new", an officer's id, or closed. */
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -49,10 +82,9 @@ function Officers() {
   }, [load]);
 
   const officer = officers?.find((o) => o.id === editing);
-  const term = q.trim().toLowerCase();
-  const shown = officers?.filter((o) =>
-    `${o.firstName} ${o.lastName} ${o.email}`.toLowerCase().includes(term)
-  );
+  const shown = officers
+    ? filterOfficers(officers, { q, role, status })
+    : undefined;
 
   return (
     <div>
@@ -66,44 +98,104 @@ function Officers() {
         }
       />
       {error && <Notice>{error}</Notice>}
-      {message && <Notice tone="success">{message}</Notice>}
 
-      <input
-        className={`${fieldClass} mb-3 w-full sm:max-w-xs`}
-        type="search"
-        aria-label="Filter officers by name or email"
-        placeholder="Filter by name or email"
-        value={q}
-        onChange={(e) => setParams({ q: e.target.value })}
+      <CollectionToolbar
+        search={{
+          value: q,
+          onChange: (value) => setParams({ q: value || null }),
+          label: "Filter officers by name or email",
+          placeholder: "Search name or email",
+        }}
+        filters={[
+          {
+            id: "role",
+            label: "Role",
+            allLabel: "All roles",
+            value: role,
+            options: ROLE_OPTIONS,
+            onChange: (value) => setParams({ role: value || null }),
+          },
+          {
+            id: "status",
+            label: "Status",
+            allLabel: "All statuses",
+            value: status,
+            options: STATUS_OPTIONS,
+            onChange: (value) => setParams({ status: value || null }),
+          },
+        ]}
+        view={view}
+        onView={setView}
+        summary={
+          shown
+            ? `${shown.length} of ${officers!.length} ${officers!.length === 1 ? "officer" : "officers"}`
+            : undefined
+        }
       />
-      <Card>
-        <ul>
-          {shown?.map((o) => (
-            <li
-              key={o.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border p-3 text-sm last:border-0"
+      <Collection
+        rows={shown}
+        view={view}
+        keyOf={(o) => o.id}
+        empty="No officer matches that."
+        renderRow={(o) => (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 text-sm">
+            <span className="min-w-0 flex-1 basis-56">
+              <span className="font-medium">
+                {o.firstName} {o.lastName}
+              </span>
+              <span className="block break-all text-muted-foreground">
+                {o.email}
+              </span>
+            </span>
+            <span className="min-w-0 flex-1 basis-56">
+              {rolesText(o)}
+              {o.directRoute && (
+                <span className="block text-muted-foreground">
+                  Direct Clearance route
+                </span>
+              )}
+            </span>
+            <span className="w-16 text-muted-foreground">
+              {OFFICER_STATUS_LABELS[officerStatus(o)]}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditing(o.id)}
             >
-              <span className="min-w-0 flex-1 basis-56">
-                <span className="font-medium">
+              Edit
+            </Button>
+          </div>
+        )}
+        renderCard={(o) => (
+          <div className="flex h-full flex-col gap-3 p-3 text-sm">
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0F6B4F] text-sm font-bold text-white"
+              >
+                {initials(o)}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-medium">
                   {o.firstName} {o.lastName}
                 </span>
                 <span className="block break-all text-muted-foreground">
                   {o.email}
                 </span>
               </span>
-              <span className="min-w-0 flex-1 basis-56">
-                {[
-                  ...(o.isSuperAdmin ? ["Super Admin"] : []),
-                  ...o.roles.map((r) => OSSG_ROLE_LABELS[r]),
-                ].join(", ") || "No role"}
-                {o.directRoute && (
-                  <span className="block text-muted-foreground">
-                    Direct Clearance route
-                  </span>
-                )}
-              </span>
-              <span className="w-16 text-muted-foreground">
-                {!o.isActive ? "Off" : o.hasPassword ? "Active" : "Invited"}
+            </div>
+            <p className="flex-1">
+              {rolesText(o)}
+              {o.directRoute && (
+                <span className="block text-muted-foreground">
+                  Direct Clearance route
+                </span>
+              )}
+            </p>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">
+                {OFFICER_STATUS_LABELS[officerStatus(o)]}
               </span>
               <Button
                 variant="outline"
@@ -112,18 +204,10 @@ function Officers() {
               >
                 Edit
               </Button>
-            </li>
-          ))}
-        </ul>
-        {shown?.length === 0 && (
-          <p className="p-4 text-sm text-muted-foreground">
-            No officer matches that.
-          </p>
+            </div>
+          </div>
         )}
-        {!officers && !error && (
-          <p className="p-4 text-sm text-muted-foreground">Loading…</p>
-        )}
-      </Card>
+      />
 
       <Dialog
         open={editing !== null}
@@ -147,8 +231,8 @@ function Officers() {
               key={editing}
               officer={officer}
               isSelf={officer?.id === me.id}
-              onSaved={async (note) => {
-                setMessage(note);
+              onSaved={async (note, tone) => {
+                toast(note, tone);
                 setEditing(null);
                 await load();
               }}

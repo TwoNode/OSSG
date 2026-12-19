@@ -17,6 +17,10 @@ export function pageOf(params: URLSearchParams): number {
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
+/** The `q` of a list request: the search text, trimmed; "" when none is given. */
+export const searchOf = (params: URLSearchParams): string =>
+  (params.get("q") ?? "").trim();
+
 /** `?service=` on the plan lists; Regularization when not said. */
 export const serviceOf = (params: URLSearchParams): CaseService =>
   params.get("service") === "REVOCATION" ? "REVOCATION" : "REGULARIZATION";

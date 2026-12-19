@@ -78,6 +78,26 @@ describe.skipIf(!url)("OSSG notifications", () => {
     expect(await titlesFor(ada.id)).toEqual([]);
   });
 
+  it("tells the other Super Admins that an officer was added, not the person who added them", async () => {
+    const officer = await newOfficer();
+    expect(await titlesFor(bola.id)).toEqual(["Officer added"]);
+    expect(await titlesFor(ada.id)).toEqual([]);
+    expect(await titlesFor(officer.id)).toEqual(["New role"]);
+  });
+
+  it("does not tell a new Super Admin twice about being added", async () => {
+    const { officer } = await officers.createOfficer(ada, {
+      email: "chief@test.local",
+      firstName: "Chief",
+      lastName: "Admin",
+      isSuperAdmin: true,
+      directRoute: false,
+      roles: [],
+    });
+    expect(await titlesFor(officer.id)).toEqual(["You are now a Super Admin"]);
+    expect(await titlesFor(bola.id)).toEqual(["Officer added"]);
+  });
+
   it("tells an officer about role and area changes", async () => {
     const officer = await newOfficer();
     const area = await prisma.ossgAdminArea.create({
@@ -109,6 +129,69 @@ describe.skipIf(!url)("OSSG notifications", () => {
       settings.updateSetting(ada, "clearance.revenueCode", "4020099", 7)
     ).rejects.toThrow();
     expect(await titlesFor(bola.id)).toEqual([]);
+  });
+
+  it("searches an officer's own messages by title or text, in any letter case", async () => {
+    const officer = await newOfficer();
+    await officers.setOfficerAreas(ada, officer.id, "ZONAL_OFFICER", [
+      (
+        await prisma.ossgAdminArea.create({
+          data: { level: "LGA", name: "Ikeja", key: "x|ikeja", stateId: "x" },
+        })
+      ).id,
+    ]);
+
+    const all = await notifications.listNotifications(officer.id, 1);
+    expect(all.total).toBe(2);
+
+    const byTitle = await notifications.listNotifications(
+      officer.id,
+      1,
+      "new AREA"
+    );
+    expect(byTitle.rows.map((row) => row.title)).toEqual(["New area"]);
+
+    const byText = await notifications.listNotifications(
+      officer.id,
+      1,
+      "IKEJA"
+    );
+    expect(byText.rows.map((row) => row.title)).toEqual(["New area"]);
+    expect(byText.total).toBe(1);
+
+    // The bell's count is every unread message, whatever is searched.
+    expect(byText.unread).toBe(2);
+
+    const none = await notifications.listNotifications(officer.id, 1, "zzz");
+    expect(none.rows).toEqual([]);
+    expect(none.total).toBe(0);
+
+    // % and _ are plain characters in a search, not wildcards for "anything".
+    for (const wildcard of ["%", "_", "\\"]) {
+      const page = await notifications.listNotifications(
+        officer.id,
+        1,
+        wildcard
+      );
+      expect(page.total).toBe(0);
+    }
+  });
+
+  it("searches only the officer's own messages", async () => {
+    const officer = await newOfficer();
+    // Bola was told about the new officer; the new officer was told about a role.
+    const theirs = await notifications.listNotifications(
+      officer.id,
+      1,
+      "Officer added"
+    );
+    expect(theirs.total).toBe(0);
+    const bolas = await notifications.listNotifications(
+      bola.id,
+      1,
+      "Officer added"
+    );
+    expect(bolas.total).toBe(1);
   });
 
   it("lets an officer mark only their own as read", async () => {
