@@ -50,6 +50,7 @@ import {
   numberingTransaction,
 } from "@/ossg/server/services/registerService";
 import { getSetting } from "@/ossg/server/services/settingsService";
+import { clearanceSearch } from "@/ossg/server/services/listFilters";
 
 export type ReviewView = "waiting" | "queried" | "approved" | "closed";
 
@@ -71,12 +72,15 @@ const surveyorPath = (id: string) => `/surfboard/dashboard/clearance/${id}`;
 export async function reviewQueue(
   actor: OssgActor,
   view: ReviewView,
-  page: number
+  page: number,
+  q?: string
 ): Promise<ApplicationPage> {
   mustReview(actor);
   const where: Prisma.OssgClearanceWhereInput = {
-    source: "SURFBOARD",
-    status: { in: STATUS_OF_VIEW[view] },
+    AND: [
+      { source: "SURFBOARD", status: { in: STATUS_OF_VIEW[view] } },
+      ...clearanceSearch(q),
+    ],
   };
   const [rows, total] = await Promise.all([
     prisma.ossgClearance.findMany({

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { CASE_ROLES } from "@/ossg/domain/cases";
+import { CASE_ROLES, CASE_STAGES } from "@/ossg/domain/cases";
 import { validateBody } from "@/ossg/host/http";
 import { ok, withOssg } from "@/ossg/server/withOssg";
 import { createCase, listCases } from "@/ossg/server/services/caseService";
 import { coordinateFields, withChoices } from "./caseSchemas";
-import { pageOf, serviceOf } from "./schemas";
+import { pageOf, searchOf, serviceOf } from "./schemas";
 
 const newSchema = z
   .object({
@@ -19,7 +19,13 @@ export const GET = withOssg(
   async (req, { actor }) => {
     const params = req.nextUrl.searchParams;
     const queue = params.get("queue") === "all" ? "all" : "waiting";
-    return ok(await listCases(actor, queue, pageOf(params), serviceOf(params)));
+    const stage = CASE_STAGES.find((s) => s === params.get("stage"));
+    return ok(
+      await listCases(actor, queue, pageOf(params), serviceOf(params), {
+        q: searchOf(params),
+        stage,
+      })
+    );
   },
   { roles: CASE_ROLES }
 );

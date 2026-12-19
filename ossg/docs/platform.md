@@ -204,11 +204,15 @@ The Register screen is open to every officer and only reads.
 
 Shown inside the platform only: no email, text or push. The bell counts what is
 unread and lists the latest five; the Notifications page lists them all. Each
-officer sees only their own, and can mark one or all as read.
+officer sees only their own, and can mark one or all as read. The page has a
+search box (`?q=` in the address) that keeps the messages whose title or text
+holds the words typed, in any letter case; the bell still counts every unread
+one.
 
 | When                                          | Who is told                        |
 | :-------------------------------------------- | :--------------------------------- |
 | An officer is added with roles                | That officer                       |
+| An officer is added                           | The other Super Admins             |
 | Roles, Super Admin or the direct route change | That officer                       |
 | Areas are given or taken away                 | That officer                       |
 | A setting is saved                            | The other Super Admins             |
@@ -218,10 +222,51 @@ officer sees only their own, and can mark one or all as read.
 | A plan is signed                              | Its Zonal and Examination Officers |
 | Nobody can take a plan at the next stage      | The Super Admins                   |
 
+The person who adds an officer sees a short message on the page (a toast that
+goes by itself after six seconds, in green when the email went and amber when it
+did not) and is not sent a notification. A new officer who is a Super Admin is
+told once, about their own access, and not again about being added.
+
 Nobody is told about their own change. A message is written in the same
 transaction as the change. An officer who is switched off is not told. The bell
 looks again on each page, when the tab is reopened and once a minute. Messages
 are not deleted.
+
+## Lists, grids, search and pages
+
+Every table of records (Regularization and Revocation plans, Direct Clearance,
+Clearance applications, Officers, the Register's pillars and plan numbers,
+Notifications, the Audit log) is built from the same pieces in
+`web/components/collection/`, so they look and work alike.
+
+- **List first.** A table opens as a list. The switch at the right of the bar
+  changes it to a grid of cards, and the choice is **kept in this browser for that
+  page and that table**: Regularization's plans can be a grid while Revocation's stay
+  a list, and the Register's Pillars and Plan numbers each remember their own. Where
+  it is kept: `localStorage`, key `ossg:view:<page>:<table>` (`viewMode.ts`). A
+  browser that will not store it simply opens the list each time.
+- **Search and filters.** A search box (it waits for a pause in typing), and
+  where it helps one filter or more: Stage on plans, Status on Direct Clearance,
+  Role and Status on Officers, Series on pillars, Record on the Audit log. What is
+  switched on shows underneath as a chip with a button to take it off, and
+  **Clear all**. The choices are kept in the address, so a filtered list can be
+  bookmarked or sent.
+- **Pages.** Under each table: "Showing 21 to 40 of 134", Previous, the page
+  numbers (the first, the last and those beside the current page) and Next.
+- **Where the work is done.** Plans, Clearances, applications and the Audit log are
+  searched and filtered in the database, so a page and its total always agree. The
+  officers' list is loaded whole (it is short) and filtered in the browser.
+  A search only ever narrows what the officer may already see: on "Waiting for me" it
+  cannot reach plans that are not theirs, and another officer's Clearance draft
+  never appears. `%` and `_` in the search are ordinary characters.
+
+| Route                 | Added parameters                                                            |
+| :-------------------- | :-------------------------------------------------------------------------- |
+| `cases`               | `q` (plan number, name on the plan, area), `stage`                          |
+| `clearances`          | `q` (number, surveyor, company, SURCON number, a plan number), `status`     |
+| `surfboard-clearance` | `q` (as for `clearances`), next to `view`                                   |
+| `audit`               | `q` (action, record, officer's email), `entity`; the reply lists `entities` |
+| `notifications`       | `q` (title or text)                                                         |
 
 ## Regularization
 
@@ -248,59 +293,59 @@ All under `/api/v1/ossg`. Every route needs an officer session; changes need a
 same-origin request. All except `me`, `waiting`, `register`, `notifications` and `cases`
 need Super Admin; `cases` needs a Regularization role.
 
-| Route                                     | Methods            |
-| :---------------------------------------- | :----------------- |
-| `me`                                      | GET                |
-| `waiting`                                 | GET                |
-| `officers`                                | GET, POST          |
-| `officers/[officerId]`                    | PATCH              |
-| `officers/[officerId]/areas`              | PUT                |
-| `officers/[officerId]/invite`             | POST               |
-| `areas`                                   | GET                |
-| `areas/sync`                              | POST               |
-| `areas/[areaId]`                          | PATCH              |
-| `settings`                                | GET                |
-| `settings/[key]`                          | PUT                |
-| `settings/[key]/history`                  | GET                |
-| `settings/fees-csv`                       | POST               |
-| `audit`                                   | GET                |
-| `readiness`                               | GET                |
-| `register`                                | GET                |
-| `register/pillars`                        | GET                |
-| `register/plan-numbers`                   | GET                |
-| `notifications`                           | GET                |
-| `notifications/read`                      | POST               |
-| `cases`                                   | GET, POST          |
-| `cases/preview`                           | POST               |
-| `cases/map`                               | GET                |
-| `cases/[caseId]`                          | GET                |
-| `cases/[caseId]/coordinates`              | PUT                |
-| `cases/[caseId]/upload`                   | POST               |
-| `cases/[caseId]/documents`                | POST               |
-| `cases/[caseId]/documents/[documentId]`   | GET                |
-| `cases/[caseId]/verify`                   | POST               |
-| `cases/[caseId]/submit`                   | POST               |
-| `cases/[caseId]/approve`                  | POST               |
-| `cases/[caseId]/return`                   | POST               |
-| `cases/[caseId]/sign`                     | POST               |
-| `cases/[caseId]/signed`                   | GET                |
-| `signatures`                              | GET, POST          |
-| `signatures/[id]`                         | DELETE             |
-| `clearances`                              | GET, POST          |
-| `clearances/surveyor`                     | POST               |
-| `clearances/preview`                      | POST               |
-| `clearances/report` (Super Admin)         | GET                |
-| `clearances/[clearanceId]`                | GET, PATCH, DELETE |
-| `clearances/[clearanceId]/surcon`         | POST               |
-| `clearances/[clearanceId]/plans`          | POST               |
-| `clearances/[clearanceId]/plans/[planId]` | DELETE             |
-| `clearances/[clearanceId]/upload`         | POST               |
-| `clearances/[clearanceId]/files`          | POST               |
-| `clearances/[clearanceId]/files/[fileId]` | GET                |
-| `clearances/[clearanceId]/approve`        | POST               |
-| `cases/[caseId]/name`                     | PUT                |
-| `revocations`                             | POST               |
-| `revocations/preview`                     | POST               |
-| `revocations/[caseId]/table`              | PUT                |
-| `revocations/[caseId]/plan-number`        | PUT                |
-| `verify/[publicId]` (no sign-in)          | GET                |
+| Route                                     | Methods                                    |
+| :---------------------------------------- | :----------------------------------------- |
+| `me`                                      | GET                                        |
+| `waiting`                                 | GET                                        |
+| `officers`                                | GET, POST                                  |
+| `officers/[officerId]`                    | PATCH                                      |
+| `officers/[officerId]/areas`              | PUT                                        |
+| `officers/[officerId]/invite`             | POST                                       |
+| `areas`                                   | GET                                        |
+| `areas/sync`                              | POST                                       |
+| `areas/[areaId]`                          | PATCH                                      |
+| `settings`                                | GET                                        |
+| `settings/[key]`                          | PUT                                        |
+| `settings/[key]/history`                  | GET                                        |
+| `settings/fees-csv`                       | POST                                       |
+| `audit`                                   | GET                                        |
+| `readiness`                               | GET                                        |
+| `register`                                | GET                                        |
+| `register/pillars`                        | GET                                        |
+| `register/plan-numbers`                   | GET                                        |
+| `notifications` (`?q=` searches)          | GET                                        |
+| `notifications/read`                      | POST                                       |
+| `cases`                                   | GET, POST                                  |
+| `cases/preview`                           | POST                                       |
+| `cases/map`                               | GET                                        |
+| `cases/[caseId]`                          | GET                                        |
+| `cases/[caseId]/coordinates`              | PUT                                        |
+| `cases/[caseId]/upload`                   | POST                                       |
+| `cases/[caseId]/documents`                | POST                                       |
+| `cases/[caseId]/documents/[documentId]`   | GET (`?view=1` opens a PDF in the browser) |
+| `cases/[caseId]/verify`                   | POST                                       |
+| `cases/[caseId]/submit`                   | POST                                       |
+| `cases/[caseId]/approve`                  | POST                                       |
+| `cases/[caseId]/return`                   | POST                                       |
+| `cases/[caseId]/sign`                     | POST                                       |
+| `cases/[caseId]/signed`                   | GET                                        |
+| `signatures`                              | GET, POST                                  |
+| `signatures/[id]`                         | DELETE                                     |
+| `clearances`                              | GET, POST                                  |
+| `clearances/surveyor`                     | POST                                       |
+| `clearances/preview`                      | POST                                       |
+| `clearances/report` (Super Admin)         | GET                                        |
+| `clearances/[clearanceId]`                | GET, PATCH, DELETE                         |
+| `clearances/[clearanceId]/surcon`         | POST                                       |
+| `clearances/[clearanceId]/plans`          | POST                                       |
+| `clearances/[clearanceId]/plans/[planId]` | DELETE                                     |
+| `clearances/[clearanceId]/upload`         | POST                                       |
+| `clearances/[clearanceId]/files`          | POST                                       |
+| `clearances/[clearanceId]/files/[fileId]` | GET                                        |
+| `clearances/[clearanceId]/approve`        | POST                                       |
+| `cases/[caseId]/name`                     | PUT                                        |
+| `revocations`                             | POST                                       |
+| `revocations/preview`                     | POST                                       |
+| `revocations/[caseId]/table`              | PUT                                        |
+| `revocations/[caseId]/plan-number`        | PUT                                        |
+| `verify/[publicId]` (no sign-in)          | GET                                        |

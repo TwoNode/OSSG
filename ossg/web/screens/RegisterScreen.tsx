@@ -3,6 +3,9 @@
 import { Card } from "@/ossg/host/web/ui";
 import { Suspense, useEffect, useState } from "react";
 import { useUrlSearch } from "@/ossg/web/useUrlSearch";
+import { useViewMode } from "@/ossg/web/useViewMode";
+import { Collection } from "@/ossg/web/components/collection/Collection";
+import { CollectionToolbar } from "@/ossg/web/components/collection/CollectionToolbar";
 import { OSSG_SERIES, SERIES_LABELS } from "@/ossg/domain/numbering";
 import type {
   PillarRow,
@@ -11,12 +14,7 @@ import type {
   RegisterSummary,
 } from "@/ossg/domain/register";
 import { errorText, ossgFetch } from "@/ossg/web/apiClient";
-import {
-  fieldClass,
-  Notice,
-  PageHeading,
-  Pager,
-} from "@/ossg/web/components/ui";
+import { Notice, PageHeading, Pager } from "@/ossg/web/components/ui";
 
 const TABS = { pillars: "Pillars", "plan-numbers": "Plan numbers" } as const;
 type Tab = keyof typeof TABS;
@@ -111,6 +109,8 @@ function Lists() {
   const q = params.get("q") ?? "";
   const series = OSSG_SERIES.find((s) => s === params.get("series")) ?? "";
   const page = Number(params.get("page")) || 1;
+  // Each of the two tables remembers its own view.
+  const [view, setView] = useViewMode("register", tab);
   const [data, setData] = useState<{
     tab: Tab;
     list: RegisterPage<PillarRow | PlanNumberRow>;
@@ -142,88 +142,91 @@ function Lists() {
 
   const list = data?.tab === tab ? data.list : undefined;
 
+  const detail = (row: PillarRow | PlanNumberRow) =>
+    "label" in row
+      ? `E ${row.easting.toFixed(3)} · N ${row.northing.toFixed(3)} · ${row.crs} · ${row.free ? "freed" : count(row.plans, "plan")}`
+      : `${SERIES_LABELS[row.series]} · ${new Date(row.createdAt).toLocaleDateString()}`;
+  const numberOf = (row: PillarRow | PlanNumberRow) =>
+    "label" in row ? row.label : row.number;
+
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-0.5 border-border">
-          {(Object.keys(TABS) as Tab[]).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={tab === name}
-              onClick={() =>
-                setParams({
-                  tab: name === "pillars" ? null : name,
-                  page: null,
-                })
-              }
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === name ? "bg-[#0F6B4F] text-white" : "text-muted-foreground hover:bg-muted"}`}
-            >
-              {TABS[name]}
-            </button>
-          ))}
-        </div>
-        <input
-          className={`${fieldClass} min-w-0 flex-1 sm:max-w-xs`}
-          type="search"
-          aria-label="Search by number"
-          placeholder="Search by number"
-          value={q}
-          onChange={(e) => setParams({ q: e.target.value, page: null })}
-        />
-        {tab === "pillars" && (
-          <select
-            className={fieldClass}
-            aria-label="Series"
-            value={series}
-            onChange={(e) => setParams({ series: e.target.value, page: null })}
-          >
-            <option value="">Both series</option>
-            {OSSG_SERIES.map((name) => (
-              <option key={name} value={name}>
-                {SERIES_LABELS[name]}
-              </option>
+      <CollectionToolbar
+        lead={
+          <div className="flex rounded-lg border p-0.5 border-border">
+            {(Object.keys(TABS) as Tab[]).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={tab === name}
+                onClick={() =>
+                  setParams({
+                    tab: name === "pillars" ? null : name,
+                    page: null,
+                  })
+                }
+                className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === name ? "bg-[#0F6B4F] text-white" : "text-muted-foreground hover:bg-muted"}`}
+              >
+                {TABS[name]}
+              </button>
             ))}
-          </select>
-        )}
-      </div>
+          </div>
+        }
+        search={{
+          value: q,
+          onChange: (value) => setParams({ q: value, page: null }),
+          label: "Search by number",
+          placeholder: "Search by number",
+        }}
+        filters={
+          tab === "pillars"
+            ? [
+                {
+                  id: "series",
+                  label: "Series",
+                  allLabel: "Both series",
+                  value: series,
+                  options: OSSG_SERIES.map((name) => ({
+                    value: name,
+                    label: SERIES_LABELS[name],
+                  })),
+                  onChange: (value) =>
+                    setParams({ series: value || null, page: null }),
+                },
+              ]
+            : []
+        }
+        view={view}
+        onView={setView}
+      />
 
       {error && <Notice>{error}</Notice>}
-      <Card>
-        {!list?.rows.length ? (
-          <p className="p-4 text-sm text-muted-foreground">
-            {!list
-              ? "Loading…"
-              : q || series
-                ? "Nothing matches that search."
-                : "No numbers have been given yet. They are created when plans are approved."}
-          </p>
-        ) : (
-          <ul>
-            {list.rows.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-3 py-2 last:border-0 border-border"
-              >
-                <span className="min-w-0 break-all font-mono text-sm font-semibold">
-                  {"label" in row ? row.label : row.number}
-                </span>
-                {"label" in row ? (
-                  <span className="text-xs text-muted-foreground">
-                    E {row.easting.toFixed(3)} · N {row.northing.toFixed(3)} ·{" "}
-                    {row.crs} · {row.free ? "freed" : count(row.plans, "plan")}
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    {SERIES_LABELS[row.series]} ·{" "}
-                    {new Date(row.createdAt).toLocaleDateString()}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+      <Collection
+        rows={list?.rows}
+        view={view}
+        keyOf={(row) => row.id}
+        empty={
+          q || series
+            ? "Nothing matches that search."
+            : "No numbers have been given yet. They are created when plans are approved."
+        }
+        renderRow={(row) => (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2">
+            <span className="min-w-0 break-all font-mono text-sm font-semibold">
+              {numberOf(row)}
+            </span>
+            <span className="text-xs text-muted-foreground">{detail(row)}</span>
+          </div>
         )}
-      </Card>
+        renderCard={(row) => (
+          <div className="flex h-full flex-col gap-1 p-3">
+            <span className="break-all font-mono text-sm font-semibold">
+              {numberOf(row)}
+            </span>
+            <span className="text-xs text-muted-foreground">{detail(row)}</span>
+          </div>
+        )}
+      />
       {list && (
         <Pager
           page={page}

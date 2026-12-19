@@ -3,7 +3,7 @@ import {
   reviewQueue,
   type ReviewView,
 } from "@/ossg/server/services/applicationReview";
-import { pageOf } from "./schemas";
+import { pageOf, searchOf } from "./schemas";
 
 const VIEWS: ReviewView[] = ["waiting", "queried", "approved", "closed"];
 
@@ -14,7 +14,8 @@ export const GET = withOssg(async (req, { actor }) => {
     await reviewQueue(
       actor,
       VIEWS.includes(asked) ? asked : "waiting",
-      pageOf(req.nextUrl.searchParams)
+      pageOf(req.nextUrl.searchParams),
+      searchOf(req.nextUrl.searchParams)
     )
   );
 });

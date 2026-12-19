@@ -10,6 +10,10 @@ import {
 } from "@/ossg/domain/cases";
 import { errorText, ossgFetch } from "@/ossg/web/apiClient";
 import { fieldClass, Notice, Panel } from "@/ossg/web/components/ui";
+import {
+  SENT_TO,
+  sentText,
+} from "@/ossg/web/components/regularization/sendText";
 
 const TARGETS: Partial<Record<CaseStage, string>> = {
   ZONAL: "Zonal Officer",
@@ -17,14 +21,6 @@ const TARGETS: Partial<Record<CaseStage, string>> = {
   REVOCATION_1: "Revocation Officer 1",
   REVOCATION_2: "Revocation Officer 2",
   DIRECTOR_CADASTRAL: "Director Cadastral",
-};
-
-/** "Sent to …", by the stage it goes to. */
-const SENT_TO: Partial<Record<CaseStage, string>> = {
-  EXAMINATION: "examination",
-  REVOCATION_2: "Revocation Officer 2",
-  DIRECTOR_CADASTRAL: "the Director Cadastral",
-  SURVEYOR_GENERAL: "the Surveyor General",
 };
 
 /** "the Zonal Officer", but "Revocation Officer 1". */
@@ -57,11 +53,7 @@ export function SendPanel({ plan, onDone }: Props) {
       );
       await onDone(
         result.sent
-          ? {
-              done: result.nobodyAssigned
-                ? `Sent to ${next}. Nobody is assigned there yet; the Super Admin has been told.`
-                : `Sent to ${next}.`,
-            }
+          ? { done: sentText(stage, result.nobodyAssigned) }
           : { error: "Not sent: the drawing failed the check." }
       );
     } catch (e) {

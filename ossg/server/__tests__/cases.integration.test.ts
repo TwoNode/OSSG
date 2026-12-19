@@ -19,7 +19,8 @@ if (url) {
 const files = vi.hoisted(() => new Map<string, Buffer>());
 vi.mock("@/ossg/host/storage", () => ({
   signUpload: async (key: string) => `https://storage.test/${key}`,
-  signDownload: async (key: string) => `https://storage.test/${key}?signed`,
+  signDownload: async (key: string, _name: string, inline?: boolean) =>
+    `https://storage.test/${key}?signed${inline ? "&inline" : ""}`,
   fileSize: async (key: string) => files.get(key)?.length ?? null,
   readFile: async (key: string) => files.get(key)!,
   writeFile: async (key: string, bytes: Buffer) => void files.set(key, bytes),
@@ -422,6 +423,114 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
 
   const version = async (id: string) =>
     (await prisma.ossgCase.findUniqueOrThrow({ where: { id } })).version;
+
+  it("gives each list row what its buttons need", async () => {
+    const saved = await prepared();
+    // Before it is sent: the Zonal Officer's own, with a CAD file and no PDF yet.
+    let row = (await cases.listCases(north, "waiting", 1)).rows[0];
+    expect(row).toMatchObject({
+      id: saved.id,
+      pdfId: null,
+      verification: null,
+      signedCopy: false,
+      can: { submit: true, approve: false },
+      next: "EXAMINATION",
+    });
+    expect(row.cadId).toBeTruthy();
+
+    await upload(
+      north,
+      saved.id,
+      "PDF",
+      await drawing(good(saved.planNumber!, labels(saved)))
+    );
+    row = (await cases.listCases(north, "waiting", 1)).rows[0];
+    expect(row.pdfId).toBeTruthy();
+    expect(row.verification).toMatchObject({ status: "PASSED", current: true });
+    expect(row.version).toBe(await version(saved.id));
+
+    // Sent on: the examiner has it, with approval to give; the Zonal Officer's
+    // "All plans" row has no buttons that change anything.
+    const examiner = await officer("Exam", "West", "EXAMINATION_OFFICER");
+    await submission.submitPlan(north, saved.id, row.version);
+    const theirs = (await cases.listCases(examiner, "waiting", 1)).rows[0];
+    expect(theirs).toMatchObject({
+      id: saved.id,
+      can: { submit: false, approve: true },
+      next: "SURVEYOR_GENERAL",
+      signedCopy: false,
+    });
+    expect((await cases.listCases(north, "waiting", 1)).total).toBe(0);
+    expect((await cases.listCases(north, "all", 1)).rows[0].can).toEqual({
+      submit: false,
+      approve: false,
+    });
+    expect((await cases.listCases(examiner, "all", 1)).rows[0].can).toEqual({
+      submit: false,
+      approve: false,
+    });
+  });
+
+  it("keeps what the check found, leg by leg, with the plan", async () => {
+    const saved = await prepared();
+    await upload(
+      north,
+      saved.id,
+      "PDF",
+      await drawing(good(saved.planNumber!, labels(saved)))
+    );
+    const { verification } = await cases.getCase(north, saved.id);
+    const details = verification!.details!;
+    expect(details.legs).toHaveLength(4);
+    expect(details.legs.every((l) => l.accepted && l.confidence > 90)).toBe(
+      true
+    );
+    expect(details.legs[0]).toMatchObject({
+      from: labels(saved)[0],
+      to: labels(saved)[1],
+      distance: 20,
+    });
+    expect(details.reference).toMatchObject({
+      easting: 540000,
+      northing: 720000,
+      residual: 0,
+    });
+    expect(details.corners.map((c) => c.label)).toEqual(labels(saved));
+    expect(details.area).toEqual({
+      computed: 600,
+      written: 600,
+      matches: true,
+    });
+
+    // A check made before this was kept still reads, without the detail.
+    const { Prisma } = await import("@/ossg/host/db");
+    await prisma.ossgVerification.updateMany({
+      data: { details: Prisma.DbNull },
+    });
+    expect((await cases.getCase(north, saved.id)).verification).toMatchObject({
+      status: "PASSED",
+      details: null,
+    });
+  });
+
+  it("opens a PDF in the browser only when asked to", async () => {
+    const saved = await prepared();
+    await upload(
+      north,
+      saved.id,
+      "PDF",
+      await drawing(good(saved.planNumber!, labels(saved)))
+    );
+    const pdf = (await cases.getCase(north, saved.id)).documents.find(
+      (d) => d.kind === "PDF"
+    )!;
+    expect((await documents.downloadLink(north, saved.id, pdf.id)).url).toMatch(
+      /\?signed$/
+    );
+    expect(
+      (await documents.downloadLink(north, saved.id, pdf.id, true)).url
+    ).toMatch(/&inline$/);
+  });
 
   it("approves to the Surveyor General, who may return to either stage", async () => {
     const { id, examiner, general } = await atExamination();

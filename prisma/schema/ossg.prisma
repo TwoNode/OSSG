@@ -339,6 +339,8 @@ model OssgVerification {
   status      String
   score       Float?
   problems    String[]
+  /// What the screens draw: reference coordinate, legs, corners, area (domain/verificationDetails.ts). Null on checks made before it was kept.
+  details     Json?
   createdAt   DateTime @default(now())
 
   @@index([caseId, createdAt])

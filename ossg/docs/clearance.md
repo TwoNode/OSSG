@@ -32,6 +32,22 @@ read it.
    its coordinates. It ends with a line for the officer to sign and one for the
    office stamp. Each plan takes about a page.
 
+   **From the list.** Each approved Clearance on the Direct Clearance list has a
+   **Download result sheet** button. It opens the sheet in a new tab, waits for the
+   map pictures to arrive (up to eight seconds), and opens the browser's print
+   window, where choosing "Save as PDF" makes the file (the sheet's page also has a
+   **Print or save as PDF** button). The sheet is built in the browser, so this is
+   the browser's own PDF, not one made on the server. The list loads again by
+   itself every 15 seconds, so a Clearance approved in another window appears
+   without a reload.
+
+   **Printing and the phone drawer.** Everything around the sheet (sidebar,
+   header, toasts, and the dim layer behind the phone drawer) is left off paper.
+   The dim layer matters: it is hidden on desktop widths only, and a printed page
+   is narrower than that, so once an officer had opened the drawer (the browser
+   remembers it) every printed page came out blank. `SidebarBackdrop` now carries
+   `print:hidden`, and a test pins it.
+
 ## The picture of the parcel
 
 The picture is made in the browser from the same Google tiles Surfboard's map

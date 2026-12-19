@@ -14,6 +14,12 @@ const REFRESH_MS = 60_000;
 
 export const WaitingContext = createContext<WaitingCounts | null>(null);
 
+const CHANGED = "ossg-waiting-changed";
+
+/** Tells the shell that what waits for the officer may have changed, so the counts load again now. */
+export const waitingMayHaveChanged = () =>
+  window.dispatchEvent(new Event(CHANGED));
+
 /** The counts, or null until they have loaded. */
 export const useWaiting = () => useContext(WaitingContext);
 
@@ -34,10 +40,12 @@ export function useWaitingLoader(enabled: boolean): WaitingCounts | null {
     load();
     const timer = setInterval(load, REFRESH_MS);
     document.addEventListener("visibilitychange", load);
+    window.addEventListener(CHANGED, load);
     return () => {
       alive = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", load);
+      window.removeEventListener(CHANGED, load);
     };
   }, [enabled, pathname]);
 

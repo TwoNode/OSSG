@@ -453,6 +453,31 @@ describe.skipIf(!url)("OSSG Revocation", () => {
     ).toMatchObject({ sent: false, verification: { status: "FAILED" } });
   });
 
+  it("gives the list rows what the buttons need, for Revocation too", async () => {
+    // The name is read from the drawing, so the check is still current.
+    const id = await prepared("REV/7", {
+      planNumber: "OTHER/1",
+      owners: ["MR TEST OWNERONE"],
+    });
+    const row = (await cases.listCases(first, "waiting", 1, "REVOCATION"))
+      .rows[0];
+    expect(row).toMatchObject({
+      id,
+      can: { submit: true, approve: false },
+      next: "REVOCATION_2",
+      verification: { status: "PASSED", current: true },
+    });
+    expect(row.pdfId).toBeTruthy();
+    expect(row.cadId).toBeTruthy();
+    await submission.submitPlan(first, id, row.version);
+    const theirs = (await cases.listCases(second, "waiting", 1, "REVOCATION"))
+      .rows[0];
+    expect(theirs).toMatchObject({
+      can: { submit: false, approve: true },
+      next: "DIRECTOR_CADASTRAL",
+    });
+  });
+
   it("goes through the four stages, returns, and is signed", async () => {
     const id = await prepared();
     const send = async (actor: Actor, how: "submitPlan" | "approvePlan") =>

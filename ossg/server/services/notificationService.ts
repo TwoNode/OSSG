@@ -1,6 +1,7 @@
 import { prisma, type Prisma } from "@/ossg/host/db";
 import { NotFoundError } from "@/ossg/host/http";
 import type { NotificationMessage } from "@/ossg/domain/notifications";
+import { has } from "@/ossg/server/services/listFilters";
 
 export const NOTIFICATION_PAGE_SIZE = 20;
 
@@ -23,14 +24,15 @@ export async function notify(
   if (data.length > 0) await tx.ossgNotification.createMany({ data });
 }
 
-/** Tells the other active Super Admins. */
+/** Tells the other active Super Admins (and not `except`, who has been told another way). */
 export async function notifySuperAdmins(
   tx: Prisma.TransactionClient,
   actor: { id: string },
-  messages: NotificationMessage[]
+  messages: NotificationMessage[],
+  except: string[] = []
 ): Promise<void> {
   const admins = await tx.ossgOfficer.findMany({
-    where: { isSuperAdmin: true, isActive: true },
+    where: { isSuperAdmin: true, isActive: true, id: { notIn: except } },
     select: { id: true },
   });
   await notify(
@@ -41,11 +43,31 @@ export async function notifySuperAdmins(
   );
 }
 
-/** An officer's own messages, newest first. */
-export async function listNotifications(officerId: string, page: number) {
+/** The longest search text taken; more than that is cut. */
+export const NOTIFICATION_SEARCH_MAX = 100;
+
+/**
+ * An officer's own messages, newest first. `search` keeps the ones whose title
+ * or text holds it, in any letter case. `total` counts what matches; `unread`
+ * counts every unread one, because the bell shows that whatever is searched.
+ */
+export async function listNotifications(
+  officerId: string,
+  page: number,
+  search = ""
+) {
+  const term = search.trim().slice(0, NOTIFICATION_SEARCH_MAX);
+  const where: Prisma.OssgNotificationWhereInput = {
+    officerId,
+    ...(term
+      ? {
+          OR: [{ title: has(term) }, { body: has(term) }],
+        }
+      : {}),
+  };
   const [rows, total, unread] = await Promise.all([
     prisma.ossgNotification.findMany({
-      where: { officerId },
+      where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * NOTIFICATION_PAGE_SIZE,
       take: NOTIFICATION_PAGE_SIZE,
@@ -58,7 +80,7 @@ export async function listNotifications(officerId: string, page: number) {
         createdAt: true,
       },
     }),
-    prisma.ossgNotification.count({ where: { officerId } }),
+    prisma.ossgNotification.count({ where }),
     prisma.ossgNotification.count({ where: { officerId, readAt: null } }),
   ]);
   return { rows, total, unread, page, pageSize: NOTIFICATION_PAGE_SIZE };
