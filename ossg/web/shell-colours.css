@@ -1,0 +1,106 @@
+/*
+ * The colour loop of the dashboard frame (ossg/docs/platform.md, "The look of the shell").
+ *
+ * The sidebar and the top bar are painted twice, one over the other. The first
+ * paint is Option 1, "Survey contours": a green rail with map contour lines and a
+ * dark header. The second is Option 2, "Forest depth rail with an Emerald header":
+ * a deeper, lit rail and the brand-green header. The second one fades in and out
+ * over the first, so the background goes from Option 1 to Option 2 and back, for
+ * as long as the page is open. Only opacity moves, so the text above is never
+ * repainted. Someone who has asked their system for less motion sees Option 1.
+ */
+
+/* One full round trip, Option 1 to Option 2 and back. */
+.ossg-loop {
+  --ossg-loop-length: 12s;
+  animation: ossg-loop var(--ossg-loop-length) ease-in-out infinite;
+  will-change: opacity;
+}
+
+/* Option 1 holds for a moment, drifts to Option 2, holds, and drifts back. */
+@keyframes ossg-loop {
+  0% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ossg-loop {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/*
+ * Each paint fills the sidebar or the top bar it sits in, which must be positioned
+ * and form their own stacking context. Below zero, it stays behind their content.
+ */
+.ossg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Option 1, the rail: a green slope with contour lines rising from two corners. */
+.ossg-rail-1 {
+  background-image:
+    repeating-radial-gradient(
+      ellipse 150% 85% at 0% 108%,
+      rgba(255, 255, 255, 0) 0 18px,
+      rgba(255, 255, 255, 0.08) 18px 19px
+    ),
+    repeating-radial-gradient(
+      ellipse 120% 70% at 105% -8%,
+      rgba(255, 255, 255, 0) 0 22px,
+      rgba(255, 255, 255, 0.06) 22px 23px
+    ),
+    linear-gradient(165deg, #0f6b4f 0%, #0a3b2d 52%, #06251c 100%);
+}
+
+/* Option 2, the rail: a deep forest rail, lit from the top left corner. */
+.ossg-rail-2 {
+  background-image:
+    radial-gradient(
+      110% 55% at 0% 0%,
+      rgba(15, 107, 79, 0.62) 0%,
+      rgba(15, 107, 79, 0) 62%
+    ),
+    linear-gradient(180deg, #0b3a2c 0%, #052018 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Option 1, the top bar: dark green with faint contour lines. */
+.ossg-head-1 {
+  background-image:
+    repeating-radial-gradient(
+      ellipse 60% 240% at 100% 0%,
+      rgba(255, 255, 255, 0) 0 16px,
+      rgba(255, 255, 255, 0.06) 16px 17px
+    ),
+    linear-gradient(90deg, #0a3b2d 0%, #0d4d39 100%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Option 2, the top bar: the brand green, with a fine dot grid. */
+.ossg-head-2 {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(180deg, #127556 0%, #0f6b4f 100%);
+  background-size:
+    14px 14px,
+    auto;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+}

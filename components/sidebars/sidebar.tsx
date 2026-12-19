@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -53,6 +54,19 @@ export interface SidebarProps extends MenuProps {
   railBackground?: string;
   /** Overrides the collapse-toggle button's fill — defaults to Surfboard blue, so a product with its own `railBackground` isn't stuck with a clashing blue button. */
   toggleColor?: string;
+  /**
+   * Optional decoration painted over `railBackground` and behind everything else
+   * (an animated backdrop, for one). Rendered first inside the rail, so it takes
+   * the rail's own size; it should be absolutely positioned and hidden from
+   * assistive technology.
+   */
+  railLayers?: ReactNode;
+  /**
+   * Optional small caption under `title`, shown only while the rail is open wide
+   * (e.g. the state the office works for). `subtitleColor` sets its colour.
+   */
+  subtitle?: string;
+  subtitleColor?: string;
 }
 
 /**
@@ -75,6 +89,9 @@ export function Sidebar({
   enableRailCollapse = false,
   railBackground,
   toggleColor,
+  railLayers,
+  subtitle,
+  subtitleColor,
 }: SidebarProps) {
   const sidebar = useStore(useSidebar, (x) => x);
 
@@ -121,6 +138,7 @@ export function Sidebar({
       }}
       onMouseLeave={() => isRail && sidebar.setIsHover(false)}
     >
+      {railLayers}
       {enableRailCollapse && (
         <button
           data-sidebar-toggle="true"
@@ -170,8 +188,18 @@ export function Sidebar({
                 />
               )}
               {showFull && (
-                <span className="text-lg font-bold text-white tracking-wide truncate">
-                  {title}
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-lg font-bold text-white tracking-wide truncate">
+                    {title}
+                  </span>
+                  {subtitle && (
+                    <span
+                      className="truncate text-[10.5px] font-semibold uppercase leading-tight tracking-[0.18em]"
+                      style={{ color: subtitleColor || "rgba(255,255,255,.7)" }}
+                    >
+                      {subtitle}
+                    </span>
+                  )}
                 </span>
               )}
             </div>
