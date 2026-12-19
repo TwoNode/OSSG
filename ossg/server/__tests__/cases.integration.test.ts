@@ -222,6 +222,23 @@ describe.skipIf(!url)("OSSG Regularization, Zonal Officer", () => {
     expect(await prisma.ossgPillar.count()).toBe(4);
   });
 
+  it("leaves out a repeated corner, says so, and saves the shape without it", async () => {
+    // The first corner typed twice to close the ring: refused before.
+    const typed = `${plot(540000, 720000)}\n540000,720000\n540000,720000`;
+    const preview = await cases.previewCase(north, {
+      crs: "EPSG:26331",
+      coordinates: typed,
+    });
+    expect(preview.corners).toHaveLength(4);
+    expect(preview.warnings).toEqual([
+      "Line 7 repeats the corner before it, so it was left out.",
+    ]);
+
+    const saved = await create(north, typed);
+    expect(labels(saved)).toHaveLength(4);
+    expect(await prisma.ossgPillar.count()).toBe(4);
+  });
+
   it("keeps matching numbers and the plan number when the shape changes", async () => {
     const saved = await create(north, plot(540000, 720000));
     const changed = await cases.changeCoordinates(north, saved.id, {

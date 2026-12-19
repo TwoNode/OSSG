@@ -48,6 +48,7 @@ import {
   matchPreview,
   pathOf,
   readCorners,
+  readCornersNoted,
   type CoordinatesInput,
 } from "@/ossg/server/services/parcels";
 
@@ -83,7 +84,7 @@ export async function previewCase(
   actor: OssgActor,
   input: CoordinatesInput
 ): Promise<CasePreview> {
-  const corners = readCorners(input.coordinates);
+  const { corners, repeats } = readCornersNoted(input.coordinates);
   const area = await locate(input.crs, corners);
   const [formats, officer, areaName, matched] = await Promise.all([
     getSetting("numbering.plan"),
@@ -103,6 +104,7 @@ export async function previewCase(
           .filter((s) => s.enabled && s.type === "OFFICER")
           .map((s) => s.label ?? "")
       : [],
+    warnings: repeats,
   };
 }
 

@@ -46,6 +46,7 @@ import {
   matchPreview,
   pathOf,
   readCorners,
+  readCornersNoted,
   type CoordinatesInput,
 } from "@/ossg/server/services/parcels";
 import { getSetting } from "@/ossg/server/services/settingsService";
@@ -186,7 +187,7 @@ export async function previewPlan(
   input: PlanInput
 ): Promise<CasePreview> {
   mustClearDirectly(actor);
-  const corners = readCorners(input.coordinates);
+  const { corners, repeats } = readCornersNoted(input.coordinates);
   const area = await locate(input.crs, corners);
   const [{ asks }, areaName, matched] = await Promise.all([
     asked(input.propertyType),
@@ -200,11 +201,14 @@ export async function previewPlan(
     // Clearance Officers have no areas.
     yours: true,
     asks,
-    warnings: matched.every((c) => c.match.kind === "registered")
-      ? [
-          "Every corner already has a pillar number. Check this parcel has not been cleared before.",
-        ]
-      : [],
+    warnings: [
+      ...repeats,
+      ...(matched.every((c) => c.match.kind === "registered")
+        ? [
+            "Every corner already has a pillar number. Check this parcel has not been cleared before.",
+          ]
+        : []),
+    ],
   };
 }
 
