@@ -101,6 +101,42 @@ application is with the officers (`OPEN_CLEARANCE`; Surfboard checks its own hol
 | Routes            | surveyor (called by Surfboard's server, signed) `/api/v1/partner/surfboard/clearance/*`; officers `/api/v1/ossg/surfboard-clearance/*`                       |
 | Pages             | surveyor `/surfboard/dashboard/clearance/*` (built in Surfboard's repository); officers `/ossg/clearance-applications/*` ([`access.md`](access.md))          |
 
+## Testing on staging
+
+A surveyor can apply only when **all** of these are true. The first two are on this
+side, the rest on Surfboard's.
+
+1. **OSSG allows applications.** The apply screen shows a list of blockers while
+   they are not: the Clearance revenue code is still the placeholder, or a state or
+   LGA has no abbreviation (the plan number cannot be written). The Super Admin sets
+   the revenue code in **Settings** and the abbreviations in **Areas**; the surveyor's
+   page then opens up. `ossg/scripts/check-surfboard-link.mjs` prints the same list.
+2. **The two sides agree on the secrets.** Surfboard's `OSSG_API_URL` is OSSG's
+   address, its `OSSG_PARTNER_SECRET` is OSSG's value of the same name, and OSSG's
+   `SURFBOARD_LINK_SECRET` is Surfboard's (a staging Surfboard behind Vercel's
+   sign-in also needs `SURFBOARD_PROTECTION_BYPASS` here). Surfboard shows the
+   Clearance menu only when both its variables are set. Run the script to check each
+   direction without signing in:
+
+   ```text
+   node ossg/scripts/check-surfboard-link.mjs <env-file>
+   ```
+
+   A right secret answers 200 and a wrong one 401. It changes nothing and prints no
+   secret.
+
+3. **The surveyor has an active Surfboard subscription.** The Clearance menu and every
+   change (apply, answer a query) need one; reading one's applications does not.
+4. **The surveyor's profile has a SURCON number** (the placeholder `SURCON_xxxxx`
+   counts as none) and at least one saved plan with a pillar table, plus a plan to
+   use as the Layout Plan.
+5. **Two real payment receipts.** The last step pastes a LASG and a Remita receipt
+   link, and Surfboard reads them (`checkReceiptPair`: payer, amount to the naira,
+   revenue code, status). Nothing on staging makes a receipt that passes, so the
+   **Submit** step can only be tried with a real, small payment (set a small
+   fee in Settings first) or against `fakeSurfboard.ts` in the tests. Everything
+   before it (choose, check, fee) works without one.
+
 ## Choices that are mine, to confirm
 
 - The 30 m shape tolerance, 20 plans per application, 10 payment attempts per 10
