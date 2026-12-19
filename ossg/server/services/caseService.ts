@@ -4,7 +4,7 @@
  */
 import { prisma, type Prisma } from "@/ossg/host/db";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/ossg/host/http";
-import type { DocumentKind } from "@/ossg/domain/documents";
+import { latestOfEachKind, type DocumentKind } from "@/ossg/domain/documents";
 import {
   DOWNLOAD_ROLES,
   FLOWS,
@@ -413,7 +413,10 @@ export async function getCase(
       actorName: e.actorName,
       createdAt: e.createdAt.toISOString(),
     })),
-    documents: found.documents.map((d) => ({
+    documents: (actor.roles.includes("SURVEYOR_GENERAL")
+      ? latestOfEachKind(found.documents)
+      : found.documents
+    ).map((d) => ({
       id: d.id,
       kind: d.kind as DocumentKind,
       version: d.version,
