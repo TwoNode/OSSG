@@ -66,19 +66,36 @@ is accepted short; without the note the full number is needed
 ## The plans lists
 
 **Waiting for me** and **All plans** (the same two tabs for Revocation) work without
-opening each plan. Each row shows the plan number, the name, the area, the stage and
-the drawing's last check ("Drawing passed 98%", "failed", "needs a look", "not
-checked", "(out of date)" when the plan changed after it), with these buttons:
+opening each plan.
 
-| Button               | Where                     | Does                                                                    |
-| :------------------- | :------------------------ | :---------------------------------------------------------------------- |
-| View PDF             | both tabs                 | Opens the newest drawing in a new tab (a link that works for 5 minutes) |
-| Download CAD         | both tabs                 | Saves the newest CAD file                                               |
-| Download signed copy | both tabs, once signed    | Only for the roles that may download a signed plan                      |
-| View on map          | both tabs                 | Opens the map viewer on that plan (`?plan=`), zoomed and its popup open |
-| View check           | both tabs, once checked   | Opens the full result under the row (see below)                         |
-| Check and send       | Waiting, first stage only | Asks "Send ... to ...?", then checks the drawing and sends it on        |
-| Approve and send on  | Waiting, middle stages    | The same question, then approves and sends it on                        |
+**Waiting for me** shows each plan whole, as its own page shows it: the parcel and
+pillar table, the drawing files, the check result, the history and the buttons that
+send it on, return it or (for the Surveyor General) sign it. It is laid out like the
+charting cards in Surfboard's officer panel, one card per plan, with an **Open on its
+own page** link on each. An action on a card works as on the page, and a plan that
+moves on leaves the tab. This tab has no list or grid switch.
+
+**All plans** keeps the list (or grid). Each row shows the plan number, the name, the
+area, the stage and the drawing's last check ("Drawing passed 98%", "failed", "needs
+a look", "not checked", "(out of date)" when the plan changed after it), with these
+buttons:
+
+| Button               | Where                   | Does                                                                    |
+| :------------------- | :---------------------- | :---------------------------------------------------------------------- |
+| View PDF             | All plans               | Opens the newest drawing in a pop-up on the same page (see below)       |
+| Download CAD         | All plans               | Saves the newest CAD file                                               |
+| Download signed copy | All plans, once signed  | Only for the roles that may download a signed plan                      |
+| View on map          | All plans               | Opens the map viewer on that plan (`?plan=`), zoomed and its popup open |
+| View check           | All plans, once checked | Opens the full result under the row (see below)                         |
+| Check and send       | All plans, first stage  | Asks "Send ... to ...?", then checks the drawing and sends it on        |
+| Approve and send on  | All plans, later stages | The same question, then approves and sends it on                        |
+
+**View PDF** never opens another tab. A drawing opens in a pop-up over the page (the
+browser's own PDF viewer in a frame, so the officer can page, zoom, search and print),
+fitted to the page to begin with, with **Download** and **Close** at the top (Escape
+also closes it). It is the same on a plan's own page and on a card, where the PDF's
+**Download** link became **View PDF**; the CAD file still downloads. The link behind
+it works for five minutes and is made when the pop-up opens.
 
 - The Surveyor General signs on the plan's own screen, where the signature and the
   drawing are seen: there is no signing button on a row.
