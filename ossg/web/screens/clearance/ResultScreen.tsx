@@ -12,30 +12,10 @@ import { useEffect, useState } from "react";
 import { Button } from "@/ossg/host/web/ui";
 import type { ClearanceDetail } from "@/ossg/domain/clearance";
 import { errorText, ossgFetch } from "@/ossg/web/apiClient";
+import { sheetFromClearance } from "@/ossg/domain/resultSheet";
 import { ResultSheet } from "@/ossg/web/components/clearance/ResultSheet";
+import { usePrintWhenReady } from "@/ossg/web/components/clearance/usePrintWhenReady";
 import { Notice } from "@/ossg/web/components/ui";
-
-/** Resolves once the imagery tiles have stopped arriving, or after a few seconds. */
-function imageryArrived() {
-  const tiles = () =>
-    performance
-      .getEntriesByType("resource")
-      .filter((e) => e.name.includes("mt1.google.com")).length;
-  return new Promise<void>((done) => {
-    const started = Date.now();
-    let last = -1;
-    let steady = 0;
-    const timer = setInterval(() => {
-      const now = tiles();
-      steady = now === last && now > 0 ? steady + 1 : 0;
-      last = now;
-      if (steady >= 3 || Date.now() - started > 8000) {
-        clearInterval(timer);
-        done();
-      }
-    }, 300);
-  });
-}
 
 export default function ResultScreen() {
   const { clearanceId } = useParams<{ clearanceId: string }>();
@@ -49,19 +29,7 @@ export default function ResultScreen() {
   }, [clearanceId]);
 
   const approved = data?.status === "APPROVED";
-  useEffect(() => {
-    if (
-      !approved ||
-      new URLSearchParams(location.search).get("print") !== "1"
-    ) {
-      return;
-    }
-    let current = true;
-    void imageryArrived().then(() => current && window.print());
-    return () => {
-      current = false;
-    };
-  }, [approved]);
+  usePrintWhenReady(approved);
 
   if (error) return <Notice>{error}</Notice>;
   if (!data) {
@@ -81,7 +49,7 @@ export default function ResultScreen() {
           <Link href={`/ossg/clearance/${data.id}`}>Back</Link>
         </Button>
       </div>
-      <ResultSheet data={data} />
+      <ResultSheet data={sheetFromClearance(data)} />
     </div>
   );
 }

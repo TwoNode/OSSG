@@ -13,7 +13,12 @@ import {
   setHoldState,
   type OfficialNumbers,
 } from "@/ossg/host/surfboardPlans";
-import { FORMAT_OF_PROPERTY, type PropertyType } from "@/ossg/domain/clearance";
+import {
+  FORMAT_OF_PROPERTY,
+  mayAmendApproved,
+  noNameText,
+  type PropertyType,
+} from "@/ossg/domain/clearance";
 import type { Point } from "@/ossg/domain/matching";
 import {
   applicationStage,
@@ -31,6 +36,9 @@ import {
 import { OSSG_ROLE_LABELS } from "@/ossg/domain/roles";
 import type { OssgActor } from "@/ossg/server/withOssg";
 import { sendApplicationEmail } from "@/ossg/server/applicationEmail";
+import { askedAll } from "@/ossg/server/services/clearanceService";
+import { readApplicationNames } from "@/ossg/server/services/clearanceAmend";
+import { resultSheetUrl } from "@/ossg/server/resultLink";
 import { writeAudit } from "@/ossg/server/services/auditService";
 import { APPLICATION_PAGE_SIZE } from "@/ossg/server/services/applicationService";
 import { parcelOnMap } from "@/ossg/server/services/mapService";
@@ -176,7 +184,16 @@ export async function reviewDetail(
     query:
       found.status === "SUBMITTED" && approvalRolesOf(actor.roles).length > 0,
     close: actor.isSuperAdmin && open,
+    amend:
+      found.status === "APPROVED" && mayAmendApproved(actor)
+        ? { asks: await askedAll() }
+        : null,
+    name: open && mayAmendApproved(actor),
   };
+  detail.resultUrl =
+    found.status === "APPROVED" && mayAmendApproved(actor)
+      ? resultSheetUrl(found.id)
+      : null;
   return detail;
 }
 
@@ -238,6 +255,8 @@ export async function approveApplication(
   input: { version: number; picks?: Record<string, Record<string, string>> }
 ): Promise<{ id: string; number: string | null; finished: boolean }> {
   mustReview(actor);
+  // Read before the transaction: it asks Surfboard for the files.
+  if (mayAmendApproved(actor)) await readApplicationNames(actor, id);
   const result = await numberingTransaction(async (tx) => {
     const found = await tx.ossgClearance.findUnique({
       where: { id },
@@ -252,6 +271,11 @@ export async function approveApplication(
     if (found.version !== input.version) throw changed();
     const turn = turnOf(actor, found);
     if (!turn.role) throw new ConflictError(turn.refusal!);
+    if (turn.role === "CLEARANCE_OFFICER") {
+      const unnamed = found.plans.filter((p) => !p.nameOnPlan.trim());
+      if (unnamed.length)
+        throw new ConflictError(noNameText(unnamed[0].position));
+    }
     // Holds the application still while the officer decides.
     const held = await tx.ossgClearance.updateMany({
       where: { id, status: "SUBMITTED", version: input.version },
@@ -406,8 +430,10 @@ export async function approveApplication(
         `Your Clearance application was approved. Its Clearance Number is ${result.number}.`,
         ...result.given,
         "The official plan numbers are now on your plans.",
+        "Your Result sheet is ready. Open it with the button below and save it as a PDF.",
       ],
       path: surveyorPath(id),
+      resultUrl: resultSheetUrl(id),
     });
   }
   return { id, number: result.number, finished: result.finished };

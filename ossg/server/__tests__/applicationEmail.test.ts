@@ -38,4 +38,34 @@ describe("the emails to a surveyor about their application", () => {
     expect(sent.text).toBe("Hi Ada,\n\nAn officer has a question.");
     expect(sent.html).not.toContain("href=");
   });
+
+  it("offers the Result sheet as its own button, with the Surfboard page as the second", async () => {
+    vi.stubEnv("SURFBOARD_API_URL", "https://surfboard.example.test");
+    const sheet = "https://ossg.example.test/result/abc?t=0123&print=1";
+    await sendApplicationEmail({ ...mail, resultUrl: sheet });
+    const sent = sendMail.mock.calls[0][0];
+    expect(sent.text).toContain(`Download the Result sheet: ${sheet}`);
+    expect(sent.html).toContain(`href="${sheet.replace("&", "&amp;")}"`);
+    expect(sent.html).toContain("Download the Result sheet</a>");
+    expect(sent.html).toContain("Open the application</a>");
+    expect(sent.html.indexOf("Result sheet</a>")).toBeLessThan(
+      sent.html.indexOf("Open the application</a>")
+    );
+  });
+
+  it("sends only the Result sheet for a direct Clearance, which has no Surfboard page", async () => {
+    vi.stubEnv("SURFBOARD_API_URL", "https://surfboard.example.test");
+    const sheet = "https://ossg.example.test/result/abc?t=0123&print=1";
+    await sendApplicationEmail({
+      to: mail.to,
+      name: mail.name,
+      subject: "Clearance approved: LS/CL/1",
+      lines: ["Approved."],
+      resultUrl: sheet,
+    });
+    const sent = sendMail.mock.calls[0][0];
+    expect(sent.html).toContain(`href="${sheet.replace("&", "&amp;")}"`);
+    expect(sent.html).not.toContain("Open the application");
+    expect(sent.html).not.toContain("surfboard.example.test");
+  });
 });

@@ -25,6 +25,16 @@ vi.mock("@/ossg/host/storage", () => ({
   removeFile: async (key: string) => void files.delete(key),
 }));
 
+const mails = vi.hoisted(
+  () => [] as { to: string; subject: string; text: string }[]
+);
+vi.mock("@/ossg/host/mail", () => ({
+  sendMail: async (mail: { to: string; subject: string; text: string }) => {
+    mails.push(mail);
+  },
+  getSiteUrl: () => "http://localhost",
+}));
+
 const SURCON = "SURCON_DC7a1";
 
 /** Surfboard's surveyors: one account, found by its SURCON number. */
@@ -38,6 +48,15 @@ vi.mock("@/ossg/host/surveyors", () => ({
           phone: null,
         }
       : null,
+}));
+
+/** A test drawing carries its name as a line "NAME: ..."; any other cannot be read. */
+vi.mock("@/ossg/server/services/planName", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/ossg/server/services/planName")>()),
+  readTitleBlock: async (pdf: Buffer) => {
+    const found = /NAME: ([^\n]+)/.exec(pdf.toString());
+    return { text: "", name: found ? found[1].trim() : null, planNumber: null };
+  },
 }));
 
 describe.skipIf(!url)("OSSG direct Clearance", () => {
@@ -115,7 +134,13 @@ describe.skipIf(!url)("OSSG direct Clearance", () => {
     await upload(officer, id, "RECEIPT", undefined, `%PDF ${receipt}`);
     for (const [i, easting] of eastings.entries()) {
       const plan = await addPlan(id, easting, String(i + 1));
-      await upload(officer, id, "PDF", plan.id, "%PDF drawing");
+      await upload(
+        officer,
+        id,
+        "PDF",
+        plan.id,
+        "%PDF drawing\nNAME: Ada Owner"
+      );
       await upload(officer, id, "CAD", plan.id, "0\nSECTION");
     }
     return id;
@@ -230,7 +255,12 @@ describe.skipIf(!url)("OSSG direct Clearance", () => {
     expect(second.planNumber).toBe("ZL/D/SN/WE/2/3/2");
     // 600 sqm each, in the first band of the sample table.
     expect(after.fees).toEqual({ clearance: 200_000, charting: 60_000 });
-    expect(after.can).toEqual({ edit: false, correctSurcon: true });
+    expect(after.can).toMatchObject({ edit: false, correctSurcon: true });
+    expect(after.can.amend?.asks).toEqual({
+      PLOT: ["Block Number", "Plot Number"],
+      APARTMENT: ["Floor Number", "Unit Number"],
+    });
+    expect(first.nameOnPlan).toBe("Ada Owner");
 
     const report = await service.clearanceReport(1);
     expect(report.rows).toMatchObject([
@@ -238,6 +268,58 @@ describe.skipIf(!url)("OSSG direct Clearance", () => {
     ]);
     expect(report.rows[0].receipt?.fileName).toBe("RECEIPT.pdf");
     await expect(addPlan(id, 540100)).rejects.toThrow("already approved");
+  });
+
+  it("emails the surveyor the numbers and a link to the Result sheet, when an email was typed", async () => {
+    process.env.JWT_SECRET = "a-test-secret-for-the-result-link";
+    const withEmail = await service.createClearance(officer, {
+      ...details(),
+      surveyorName: "Sade Bello",
+      surveyorEmail: "sade@dc.test.local",
+    });
+    await upload(officer, withEmail.id, "RECEIPT", undefined, "%PDF mail-1");
+    const plan = await addPlan(withEmail.id, 540000, "1");
+    await upload(
+      officer,
+      withEmail.id,
+      "PDF",
+      plan.id,
+      "%PDF drawing\nNAME: Ada Owner"
+    );
+    await upload(officer, withEmail.id, "CAD", plan.id, "0\nSECTION");
+
+    const { number } = await approve(withEmail.id);
+    const sent = mails.findLast((m) => m.to === "sade@dc.test.local");
+    expect(sent?.subject).toBe(`Clearance approved: ${number}`);
+    expect(sent?.text).toContain("Hi Sade Bello,");
+    expect(sent?.text).toContain("Plan 1: plan number ZL/D/SN/WE/1/3/1.");
+    const link = sent!.text.match(/Download the Result sheet: (\S+)/)?.[1];
+    expect(link).toContain(`/result/${withEmail.id}?t=`);
+
+    const sheets = await import("@/ossg/server/services/resultSheetService");
+    const token = new URL(link!).searchParams.get("t")!;
+    const sheet = await sheets.publicResultSheet(withEmail.id, token);
+    expect(sheet).toMatchObject({
+      number,
+      surveyorName: "Sade Bello",
+      officerName: `${officer.firstName} ${officer.lastName}`,
+    });
+    expect(sheet.plans[0].pillarLabels).toHaveLength(4);
+    await expect(
+      sheets.publicResultSheet(withEmail.id, "0".repeat(64))
+    ).rejects.toThrow(/not found/i);
+
+    // No email typed: nobody is mailed, and a draft has no sheet at all.
+    const before = mails.length;
+    await approve(await draft("mail-2", 540100));
+    expect(mails.length).toBe(before);
+    const open = await service.createClearance(officer, details());
+    await expect(
+      sheets.publicResultSheet(
+        open.id,
+        (await import("@/ossg/server/resultLink")).resultToken(open.id)!
+      )
+    ).rejects.toThrow(/not found/i);
   });
 
   it("will not approve a draft that lacks something, or has changed", async () => {
@@ -321,7 +403,7 @@ describe.skipIf(!url)("OSSG direct Clearance", () => {
     await expect(service.getClearance(other, id)).rejects.toThrow();
     expect((await service.listClearances(other, 1)).total).toBe(0);
     await approve(id);
-    expect((await service.getClearance(other, id)).can).toEqual({
+    expect((await service.getClearance(other, id)).can).toMatchObject({
       edit: false,
       correctSurcon: false,
     });
@@ -352,5 +434,431 @@ describe.skipIf(!url)("OSSG direct Clearance", () => {
     expect(
       await prisma.ossgAuditLog.count({ where: { action: "SURCON_LOOKUP" } })
     ).toBe(2);
+  });
+
+  it("reads the name from the PDF, never replaces it, and asks for it when the PDF cannot be read", async () => {
+    const amend = await import("@/ossg/server/services/clearanceAmend");
+    const { id } = await service.createClearance(officer, details());
+    await upload(officer, id, "RECEIPT", undefined, "%PDF name-1");
+    const plan = await addPlan(id, 540000);
+    await upload(officer, id, "CAD", plan.id, "0\nSECTION");
+
+    // A drawing that cannot be read leaves the name empty and stops approval.
+    await upload(officer, id, "PDF", plan.id, "%PDF scan");
+    let view = await service.getClearance(officer, id);
+    expect(view.plans[0].nameOnPlan).toBe("");
+    expect(view.missing).toEqual([
+      "Plan 1 needs the name on the plan. It is read from the PDF; type it if the PDF could not be read.",
+    ]);
+    await expect(approve(id)).rejects.toThrow("needs the name on the plan");
+
+    // Typed by the officer, then a newer readable drawing does not replace it.
+    await expect(
+      amend.setPlanName(officer, id, plan.id, "  ")
+    ).rejects.toThrow();
+    await amend.setPlanName(officer, id, plan.id, "  Bola   Ade ");
+    await upload(officer, id, "PDF", plan.id, "%PDF read\nNAME: Someone Else");
+    view = await service.getClearance(officer, id);
+    expect(view.plans[0].nameOnPlan).toBe("Bola Ade");
+    expect(view.missing).toEqual([]);
+    await expect(
+      amend.setPlanName(other, id, plan.id, "Not mine")
+    ).rejects.toThrow();
+
+    await approve(id);
+    // Decided: the name is changed through "Change this plan" only.
+    await expect(
+      amend.setPlanName(officer, id, plan.id, "Late")
+    ).rejects.toThrow("decided");
+  });
+
+  describe("changing an approved plan", () => {
+    let amend: typeof import("@/ossg/server/services/clearanceAmend");
+    beforeAll(async () => {
+      amend = await import("@/ossg/server/services/clearanceAmend");
+    });
+
+    /** The corners of a four-corner plot starting at `easting`, shifted `by` metres. */
+    const corners = (...points: [number, number][]) =>
+      "easting,northing\n" + points.map(([e, n]) => `${e},${n}`).join("\n");
+
+    const input = async (id: string, change: Record<string, unknown> = {}) => ({
+      version: (await service.getClearance(officer, id)).version,
+      propertyType: "PLOT" as const,
+      values: { "Block Number": "3", "Plot Number": "1" },
+      nameOnPlan: "Ada Owner",
+      ...change,
+    });
+
+    const pillar = (label: string) =>
+      prisma.ossgPillar.findFirstOrThrow({ where: { label } });
+
+    it("keeps every pillar number when the coordinates change and the corners stay four", async () => {
+      const id = await draft("am-1", 540000);
+      await approve(id);
+      const before = (await service.getClearance(officer, id)).plans[0];
+      expect(before.pillarLabels).toEqual([
+        "PBSN0001",
+        "PBSN0002",
+        "PBSN0003",
+        "PBSN0004",
+      ]);
+
+      const result = await amend.amendPlan(
+        officer,
+        id,
+        before.id,
+        await input(id, {
+          crs: "EPSG:26331",
+          coordinates: corners(
+            [540005, 720005],
+            [540025, 720005],
+            [540025, 720035],
+            [540005, 720035]
+          ),
+        })
+      );
+      expect(result.corners.map((c) => c.change)).toEqual([
+        { kind: "moved", label: "PBSN0001" },
+        { kind: "moved", label: "PBSN0002" },
+        { kind: "moved", label: "PBSN0003" },
+        { kind: "moved", label: "PBSN0004" },
+      ]);
+      expect(result.unused).toEqual([]);
+
+      const after = (await service.getClearance(officer, id)).plans[0];
+      expect(after.pillarLabels).toEqual(before.pillarLabels);
+      expect(after.planNumber).toBe(before.planNumber);
+      expect(after.corners[0]).toEqual({ easting: 540005, northing: 720005 });
+      const moved = await pillar("PBSN0001");
+      expect([moved.easting, moved.northing]).toEqual([540005, 720005]);
+      // No number was used up by the change.
+      expect(await prisma.ossgPillar.count()).toBe(4);
+      const entry = await prisma.ossgAuditLog.findFirstOrThrow({
+        where: { action: "CLEARANCE_PLAN_AMENDED" },
+      });
+      expect(entry.after).toMatchObject({ planNumber: before.planNumber });
+    });
+
+    it("leaves the extra numbers unused when corners are removed, and never gives them again", async () => {
+      const id = await draft("am-2", 540000);
+      await approve(id);
+      const plan = (await service.getClearance(officer, id)).plans[0];
+
+      const result = await amend.amendPlan(
+        officer,
+        id,
+        plan.id,
+        await input(id, {
+          crs: "EPSG:26331",
+          coordinates: corners(
+            [540000, 720000],
+            [540020, 720000],
+            [540010, 720030]
+          ),
+        })
+      );
+      expect(result.unused).toEqual(["PBSN0004"]);
+      expect(result.notices[0]).toMatch(/1 fewer corner/);
+      const after = (await service.getClearance(officer, id)).plans[0];
+      expect(after.pillarLabels).toEqual(["PBSN0001", "PBSN0002", "PBSN0003"]);
+      // Stays in the register, standing on no plan.
+      const spare = await pillar("PBSN0004");
+      expect(spare.freedAt).toBeNull();
+      expect(
+        await prisma.ossgPillarUse.count({ where: { pillarId: spare.id } })
+      ).toBe(0);
+
+      // The next plan elsewhere takes the next new number, not the spare one.
+      await approve(await draft("am-2b", 540500));
+      const next = (await service.listClearances(officer, 1)).rows.length;
+      expect(next).toBe(2);
+      expect(await prisma.ossgPillar.count()).toBe(8);
+      expect((await pillar("PBSN0005")).easting).toBe(540500);
+    });
+
+    it("gives new numbers only for the extra corners when corners are added", async () => {
+      const id = await draft("am-3", 540000);
+      await approve(id);
+      const plan = (await service.getClearance(officer, id)).plans[0];
+
+      const result = await amend.amendPlan(
+        officer,
+        id,
+        plan.id,
+        await input(id, {
+          crs: "EPSG:26331",
+          coordinates: corners(
+            [540000, 720000],
+            [540020, 720000],
+            [540020, 720030],
+            [540010, 720040],
+            [540000, 720030]
+          ),
+        })
+      );
+      // The fifth corner stands where the old fourth pillar is.
+      expect(result.corners.map((c) => c.change.kind)).toEqual([
+        "kept",
+        "kept",
+        "kept",
+        "new",
+        "registered",
+      ]);
+      const after = (await service.getClearance(officer, id)).plans[0];
+      expect(after.pillarLabels.slice(0, 3)).toEqual([
+        "PBSN0001",
+        "PBSN0002",
+        "PBSN0003",
+      ]);
+      expect(new Set(after.pillarLabels).size).toBe(5);
+      expect(after.pillarLabels).toContain("PBSN0004");
+      expect(after.pillarLabels).toContain("PBSN0005");
+      expect(result.notices[0]).toMatch(/1 more corner/);
+    });
+
+    it("never moves a pillar another plan stands on", async () => {
+      // Side by side: the second and third pillars are shared.
+      const id = await draft("am-4", 540000, 540020);
+      await approve(id);
+      const [first, second] = (await service.getClearance(officer, id)).plans;
+      const sharedBefore = await pillar("PBSN0002");
+
+      await amend.amendPlan(
+        officer,
+        id,
+        first.id,
+        await input(id, {
+          crs: "EPSG:26331",
+          coordinates: corners(
+            [540200, 720000],
+            [540220, 720000],
+            [540220, 720030],
+            [540200, 720030]
+          ),
+        })
+      );
+      const now = await service.getClearance(officer, id);
+      // The corners the plans shared get numbers of their own; the other plan keeps its own.
+      expect(now.plans[1].pillarLabels).toEqual(second.pillarLabels);
+      const shared = await pillar("PBSN0002");
+      expect([shared.easting, shared.northing]).toEqual([
+        sharedBefore.easting,
+        sharedBefore.northing,
+      ]);
+      expect(now.plans[0].pillarLabels[0]).toBe("PBSN0001");
+      expect(now.plans[0].pillarLabels[3]).toBe("PBSN0004");
+      expect(now.plans[0].pillarLabels[1]).not.toBe("PBSN0002");
+      expect(now.plans[0].pillarLabels[2]).not.toBe("PBSN0003");
+      expect(new Set(now.plans[0].pillarLabels).size).toBe(4);
+    });
+
+    it("writes only the parts of the plan number that depend on the change, keeping the counter", async () => {
+      const id = await draft("am-5", 540000);
+      await approve(id);
+      const plan = (await service.getClearance(officer, id)).plans[0];
+      expect(plan.planNumber).toBe("ZL/D/SN/WE/1/3/1");
+
+      await amend.amendPlan(
+        officer,
+        id,
+        plan.id,
+        await input(id, {
+          propertyType: "APARTMENT",
+          values: { "Floor Number": "2", "Unit Number": "5" },
+        })
+      );
+      let after = (await service.getClearance(officer, id)).plans[0];
+      expect(after.propertyType).toBe("APARTMENT");
+      expect(after.planNumber).toBe("ZL/D/SN/WE/1/2/5");
+      expect(after.values).toEqual([
+        { label: "Floor Number", value: "2" },
+        { label: "Unit Number", value: "5" },
+      ]);
+      // The corners and their numbers were not touched.
+      expect(after.pillarLabels).toEqual(plan.pillarLabels);
+      expect(after.corners).toEqual(plan.corners);
+      const number = await prisma.ossgPlanNumber.findFirstOrThrow({
+        where: { planRef: plan.id },
+      });
+      expect(number).toMatchObject({ counter: 1, number: "ZL/D/SN/WE/1/2/5" });
+
+      // A name change alone leaves the numbers as they are.
+      await amend.amendPlan(
+        officer,
+        id,
+        plan.id,
+        await input(id, {
+          propertyType: "APARTMENT",
+          values: { "Floor Number": "2", "Unit Number": "5" },
+          nameOnPlan: "Corrected Name",
+        })
+      );
+      after = (await service.getClearance(officer, id)).plans[0];
+      expect(after.nameOnPlan).toBe("Corrected Name");
+      expect(after.planNumber).toBe("ZL/D/SN/WE/1/2/5");
+      expect(
+        await prisma.ossgAuditLog.count({
+          where: { action: "PLAN_NUMBER_AMENDED" },
+        })
+      ).toBe(1);
+    });
+
+    it("works out a change without saving it, and asks for a pick when two numbers match", async () => {
+      const id = await draft("am-6", 540000);
+      await approve(id);
+      const plan = (await service.getClearance(officer, id)).plans[0];
+      const before = await service.getClearance(officer, id);
+      const counters = await prisma.ossgNumberCounter.findMany({
+        orderBy: { kind: "asc" },
+      });
+
+      const shown = await amend.previewAmend(
+        officer,
+        id,
+        plan.id,
+        await input(id, {
+          propertyType: "APARTMENT",
+          values: { "Floor Number": "9", "Unit Number": "9" },
+          crs: "EPSG:26331",
+          coordinates: corners(
+            [540000, 720000],
+            [540020, 720000],
+            [540020, 720030],
+            [540010, 720040],
+            [540000, 720030]
+          ),
+        })
+      );
+      expect(shown.planNumber).toEqual({
+        before: "ZL/D/SN/WE/1/3/1",
+        after: "ZL/D/SN/WE/1/9/9",
+      });
+      expect(shown.corners[3].change.kind).toBe("new");
+      // Nothing was saved, used or numbered.
+      expect(await service.getClearance(officer, id)).toEqual(before);
+      expect(
+        await prisma.ossgNumberCounter.findMany({ orderBy: { kind: "asc" } })
+      ).toEqual(counters);
+      expect(await prisma.ossgPillar.count()).toBe(4);
+
+      // Two registered pillars close together: the officer picks one.
+      const spare = await prisma.ossgPillar.create({
+        data: {
+          stateId: (
+            await prisma.ossgAdminArea.findFirstOrThrow({
+              where: { level: "STATE" },
+            })
+          ).id,
+          series: "CLEARANCE",
+          counter: 90,
+          label: "PBSN0090",
+          crs: "EPSG:26331",
+          easting: 540100.1,
+          northing: 720100,
+        },
+      });
+      const twin = await prisma.ossgPillar.create({
+        data: {
+          ...{
+            stateId: spare.stateId,
+            series: "CLEARANCE" as const,
+            crs: "EPSG:26331",
+          },
+          counter: 91,
+          label: "PBSN0091",
+          easting: 540100.2,
+          northing: 720100,
+        },
+      });
+      const ask = await amend.previewAmend(
+        officer,
+        id,
+        plan.id,
+        await input(id, {
+          crs: "EPSG:26331",
+          coordinates: corners(
+            [540100.15, 720100],
+            [540120, 720100],
+            [540120, 720130],
+            [540100, 720130]
+          ),
+        })
+      );
+      expect(ask.corners[0].change).toMatchObject({ kind: "ambiguous" });
+      expect(ask.notices[0]).toMatch(/Pick/);
+      await expect(
+        amend.amendPlan(
+          officer,
+          id,
+          plan.id,
+          await input(id, {
+            crs: "EPSG:26331",
+            coordinates: corners(
+              [540100.15, 720100],
+              [540120, 720100],
+              [540120, 720130],
+              [540100, 720130]
+            ),
+          })
+        )
+      ).rejects.toThrow("Pick one");
+      // Picking one is accepted.
+      await amend.amendPlan(
+        officer,
+        id,
+        plan.id,
+        await input(id, {
+          crs: "EPSG:26331",
+          coordinates: corners(
+            [540100.15, 720100],
+            [540120, 720100],
+            [540120, 720130],
+            [540100, 720130]
+          ),
+          picks: { "0": twin.id },
+        })
+      );
+      expect(
+        (await service.getClearance(officer, id)).plans[0].pillarLabels[0]
+      ).toBe("PBSN0091");
+    });
+
+    it("needs a name, the current version and a Clearance Officer", async () => {
+      const id = await draft("am-7", 540000);
+      await approve(id);
+      const plan = (await service.getClearance(officer, id)).plans[0];
+
+      await expect(
+        amend.amendPlan(
+          officer,
+          id,
+          plan.id,
+          await input(id, { nameOnPlan: " " })
+        )
+      ).rejects.toThrow("name");
+      const stale = await input(id);
+      await amend.amendPlan(officer, id, plan.id, {
+        ...stale,
+        nameOnPlan: "First",
+      });
+      await expect(
+        amend.amendPlan(officer, id, plan.id, {
+          ...stale,
+          nameOnPlan: "Second",
+        })
+      ).rejects.toThrow("changed");
+
+      // A draft cannot be changed this way, and neither by an officer without the role.
+      const draftId = await draft("am-7b", 540300);
+      const draftPlan = (await service.getClearance(officer, draftId)).plans[0];
+      await expect(
+        amend.amendPlan(officer, draftId, draftPlan.id, await input(draftId))
+      ).rejects.toThrow("approved");
+      const clerk = { ...other, roles: [] as never[], directRoute: false };
+      await expect(
+        amend.amendPlan(clerk, id, plan.id, await input(id))
+      ).rejects.toThrow();
+    });
   });
 });

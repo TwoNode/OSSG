@@ -67,6 +67,25 @@ export async function planFileLink(
   return url;
 }
 
+/**
+ * A plan's stored PDF, to read the name off it. Null when it cannot be fetched
+ * (a missing file, a slow answer, too large): the officer then types the name.
+ */
+export async function planPdfBytes(
+  stored: string,
+  fileName: string
+): Promise<Buffer | null> {
+  try {
+    const url = await planFileLink(stored, fileName);
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return null;
+    const bytes = Buffer.from(await res.arrayBuffer());
+    return bytes.length > 0 && bytes.length <= 25 * 1024 * 1024 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Who the surveyor is, for the application and for telling them. */
 export async function surveyorContact(userId: string): Promise<{
   name: string;

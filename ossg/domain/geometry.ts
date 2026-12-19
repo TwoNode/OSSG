@@ -32,6 +32,43 @@ function columns(line: string) {
 /** "X= 540000.000 Y= 720000.000", as AutoCAD lists a point. */
 const AUTOCAD = /\bX\s*=\s*(-?[\d.]+)[\s,]+Y\s*=\s*(-?[\d.]+)/i;
 
+/** What the officer is told about corners that were left out. */
+function repeatNote(lines: number[]): string {
+  const shown = lines.slice(0, 5).map(String);
+  const more = lines.length - shown.length;
+  if (lines.length === 1) {
+    return `Line ${lines[0]} repeats the corner before it, so it was left out.`;
+  }
+  const list =
+    more > 0
+      ? `${shown.join(", ")} and ${more} more`
+      : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+  return `Lines ${list} repeat the corner before them, so they were left out.`;
+}
+
+/**
+ * Corners that repeat the one before them are left out, and their lines are
+ * said, so the officer is told and nothing is refused. A closing point equal to
+ * the first is the normal way to close a ring and is not a repeat.
+ */
+function withoutRepeats(corners: Point[], lines: number[]) {
+  const kept: Point[] = [];
+  const left: number[] = [];
+  corners.forEach((c, i) => {
+    const before = kept.at(-1);
+    if (
+      before &&
+      before.easting === c.easting &&
+      before.northing === c.northing
+    ) {
+      left.push(lines[i]);
+    } else {
+      kept.push(c);
+    }
+  });
+  return { kept, repeats: left.length ? [repeatNote(left)] : [] };
+}
+
 /**
  * Corners from a CSV with easting and northing columns, from pasted AutoCAD text,
  * or from plain "easting, northing" lines (a pillar name before them is ignored).
@@ -40,10 +77,13 @@ const AUTOCAD = /\bX\s*=\s*(-?[\d.]+)[\s,]+Y\s*=\s*(-?[\d.]+)/i;
 export function parseCoordinates(text: string): {
   corners: Point[];
   problems: string[];
+  /** Corners left out for repeating the one before, said in words. */
+  repeats: string[];
 } {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const problems: string[] = [];
   const corners: Point[] = [];
+  const cornerLines: number[] = [];
   let csv: { easting: number; northing: number } | null = null;
 
   lines.forEach((raw, i) => {
@@ -89,14 +129,18 @@ export function parseCoordinates(text: string): {
       }
     }
     corners.push({ easting: pair[0], northing: pair[1] });
+    cornerLines.push(i + 1);
   });
 
+  const { kept, repeats } = withoutRepeats(corners, cornerLines);
+
   return {
-    corners: corners.length ? openRing(corners) : [],
+    corners: kept.length ? openRing(kept) : [],
     problems:
       corners.length === 0 && problems.length === 0
         ? ["No coordinates found."]
         : problems,
+    repeats,
   };
 }
 

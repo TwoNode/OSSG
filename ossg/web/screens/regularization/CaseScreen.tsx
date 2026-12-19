@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/ossg/host/web/ui";
 import {
+  SERVICE_PATHS,
   STAGE_LABELS,
   type CaseDetail,
   type CaseSaved,
@@ -51,8 +53,27 @@ const eventName = (service: CaseService, action: string) =>
       : "Approved"
     : (EVENTS[action] ?? action);
 
+/** The plan's own page. */
 export default function CaseScreen() {
   const { caseId } = useParams<{ caseId: string }>();
+  return <CaseView caseId={caseId} />;
+}
+
+/**
+ * One plan with everything an officer does to it. On its own page it fills the
+ * page; `embedded` draws it as a card on the "Waiting for me" tab, where the plan
+ * showing is the one that page would show, and `onChanged` tells the list when
+ * an action has moved the plan on.
+ */
+export function CaseView({
+  caseId,
+  embedded = false,
+  onChanged,
+}: {
+  caseId: string;
+  embedded?: boolean;
+  onChanged?: () => void;
+}) {
   const [plan, setPlan] = useState<CaseDetail>();
   const [error, setError] = useState("");
   const [changing, setChanging] = useState(false);
@@ -75,6 +96,7 @@ export default function CaseScreen() {
     return load().then(() => {
       setDone(outcome.done ?? "");
       setError(outcome.error ?? "");
+      onChanged?.();
     });
   }
 
@@ -93,11 +115,33 @@ export default function CaseScreen() {
 
   return (
     <div>
-      <PageHeading
-        title={plan.planNumber ?? "No plan number"}
-        description={`${plan.nameOnPlan || NAME_NOT_READ} · ${plan.areaName}`}
-        action={<StageBadge stage={plan.stage} returned={plan.returned} />}
-      />
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="break-all font-mono text-lg font-bold">
+              {plan.planNumber ?? "No plan number"}
+            </h2>
+            <p className="break-words text-sm text-muted-foreground">
+              {plan.nameOnPlan || NAME_NOT_READ} · {plan.areaName}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <StageBadge stage={plan.stage} returned={plan.returned} />
+            <Link
+              href={`${SERVICE_PATHS[plan.service]}/${plan.id}`}
+              className="text-sm font-medium text-[#0F6B4F] underline"
+            >
+              Open on its own page
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <PageHeading
+          title={plan.planNumber ?? "No plan number"}
+          description={`${plan.nameOnPlan || NAME_NOT_READ} · ${plan.areaName}`}
+          action={<StageBadge stage={plan.stage} returned={plan.returned} />}
+        />
+      )}
       {returned && (
         <Notice tone="warning">
           <strong>Returned by {returned.actorName}:</strong>{" "}

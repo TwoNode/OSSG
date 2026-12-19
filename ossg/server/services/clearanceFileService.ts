@@ -13,6 +13,7 @@ import {
   findReadable,
   touchDraft,
 } from "@/ossg/server/services/clearanceAccess";
+import { fillNameFromPdf } from "@/ossg/server/services/clearanceAmend";
 import { openUpload, takeUpload } from "@/ossg/server/services/uploads";
 
 export type FileTarget = { kind: ClearanceFileKind; planId?: string };
@@ -125,6 +126,13 @@ export async function finishClearanceUpload(
       throw kind === "RECEIPT" ? usedReceipt() : changedDraft();
     }
     throw err;
+  }
+  if (kind === "PDF" && planId) {
+    // The name on the plan is read from its PDF; a PDF that cannot be read
+    // leaves it for the officer to type, and never fails the upload.
+    await fillNameFromPdf(actor, clearanceId, planId, file.bytes).catch(
+      () => null
+    );
   }
   await file.done();
   return { id };

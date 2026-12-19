@@ -3,7 +3,10 @@
 /** One application as the surveyor and the officers both see it. */
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/ossg/host/web/ui";
-import type { ApplicationDetail } from "@/ossg/domain/applicationViews";
+import type {
+  ApplicationDetail,
+  ApplicationPlanView,
+} from "@/ossg/domain/applicationViews";
 import { PROPERTY_TYPE_LABELS, type PlanValue } from "@/ossg/domain/clearance";
 import { PlanMap } from "@/ossg/web/components/map/PlanMap";
 import { PlanSketch } from "@/ossg/web/components/regularization/PlanSketch";
@@ -32,11 +35,14 @@ const when = (iso: string | null) =>
 export function ApplicationBody({
   detail,
   onFile,
+  planExtra,
   children,
 }: {
   detail: ApplicationDetail;
   /** Officers open the files the application kept; the surveyor has them in Surfboard. */
   onFile?: (planId: string, kind: "PDF" | "CAD", index: number) => void;
+  /** What officers can do to one plan, placed at the end of its panel. */
+  planExtra?: (plan: ApplicationPlanView) => ReactNode;
   /** The actions, placed under the summary. */
   children?: ReactNode;
 }) {
@@ -189,6 +195,12 @@ export function ApplicationBody({
             .filter(Boolean)
             .join(" · ")}
         >
+          {plan.nameOnPlan && (
+            <p className="mb-3 text-sm">
+              Name on the plan:{" "}
+              <span className="font-medium">{plan.nameOnPlan}</span>
+            </p>
+          )}
           {plan.planNumber && (
             <p className="mb-3 text-sm">
               Official number{" "}
@@ -226,6 +238,7 @@ export function ApplicationBody({
               ))}
             </div>
           )}
+          {planExtra?.(plan)}
         </Panel>
       ))}
     </div>
