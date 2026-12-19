@@ -41,7 +41,7 @@ export const mayClearDirectly = (officer: {
 /** What a draft still lacks before it can be approved; empty when nothing. */
 export function missingForApproval(draft: {
   hasReceipt: boolean;
-  plans: { position: number; kinds: string[] }[];
+  plans: { position: number; kinds: string[]; nameOnPlan: string }[];
 }): string[] {
   const missing: string[] = [];
   if (!draft.hasReceipt) missing.push("Attach the receipt.");
@@ -54,9 +54,66 @@ export function missingForApproval(draft: {
     if (lacks.length) {
       missing.push(`Plan ${plan.position} needs its ${lacks.join(" and ")}.`);
     }
+    if (!plan.nameOnPlan.trim()) missing.push(noNameText(plan.position));
   }
   return missing;
 }
+
+/** Said when a plan has no name yet: it is read from the PDF, or typed. */
+export const noNameText = (position: number) =>
+  `Plan ${position} needs the name on the plan. It is read from the PDF; type it if the PDF could not be read.`;
+
+/** The longest name on a plan that is kept. */
+export const LONGEST_PLAN_NAME = 200;
+
+/**
+ * Whether an officer may change an approved plan (its name, property type and
+ * values, coordinates): a Clearance Officer, and the Super Admin.
+ */
+export const mayAmendApproved = (me: {
+  isSuperAdmin: boolean;
+  roles: OssgRoleName[];
+}) => me.isSuperAdmin || me.roles.includes("CLEARANCE_OFFICER");
+
+/** What changing an approved plan does to one corner's pillar number. */
+export type CornerChange =
+  /** The same number it had at this corner. */
+  | { kind: "kept"; label: string }
+  /** The number it had stays, and the pillar's place moves to this corner. */
+  | { kind: "moved"; label: string }
+  /** A number the register already gave at this place. */
+  | { kind: "registered"; label: string }
+  /** A number given now. */
+  | { kind: "new"; label: string }
+  /** Several numbers match: the officer picks one. */
+  | { kind: "ambiguous"; candidates: { id: string; label: string }[] }
+  /** Not worked out yet: other corners need a pick first. */
+  | { kind: "pending" };
+
+/** What saving a change to an approved plan would do, worked out without saving. */
+export type AmendPreview = {
+  areaName: string;
+  areaSqm: number;
+  planNumber: { before: string | null; after: string | null };
+  corners: (Point & { change: CornerChange })[];
+  /** Pillar numbers this plan stops using. They stay in the register, reserved. */
+  unused: string[];
+  notices: string[];
+};
+
+/** What an officer sends to change an approved plan. */
+export type AmendInput = {
+  /** The Clearance's version when it was read. */
+  version: number;
+  propertyType: PropertyType;
+  /** What the plan number asks for, by label. */
+  values?: Record<string, string>;
+  nameOnPlan: string;
+  /** Left out when the corners stay as they are. */
+  crs?: CrsCode;
+  coordinates?: string;
+  picks?: Record<string, string>;
+};
 
 export type SurveyorDetails = {
   surconNumber: string;
@@ -99,6 +156,7 @@ export type ClearancePlanView = {
   /** Empty until approval. */
   pillarLabels: string[];
   planNumber: string | null;
+  nameOnPlan: string;
   allKnown: boolean;
   /** The surveyor's Surfboard plan was linked to this one (ossg/docs/link-back.md). */
   linked: boolean;
@@ -141,7 +199,12 @@ export type ClearanceDetail = SurveyorDetails & {
   plans: ClearancePlanView[];
   /** What stops approval. */
   missing: string[];
-  can: { edit: boolean; correctSurcon: boolean };
+  can: {
+    edit: boolean;
+    correctSurcon: boolean;
+    /** Whether the officer may change an approved plan, and what its plan number asks for. */
+    amend: { asks: Record<PropertyType, string[]> } | null;
+  };
 };
 
 /** A line of the Super Admin's report: every direct Clearance. */

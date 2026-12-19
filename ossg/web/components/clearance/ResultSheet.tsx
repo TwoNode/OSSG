@@ -44,6 +44,7 @@ function Plan({ plan }: { plan: ResultSheetPlan }) {
       </h2>
       <Facts
         rows={[
+          ["Name on the plan", plan.nameOnPlan],
           ["Property type", PROPERTY_TYPE_LABELS[plan.propertyType]],
           ...plan.values.map((v): [string, string] => [v.label, v.value]),
           ["Ward", plan.areaName],

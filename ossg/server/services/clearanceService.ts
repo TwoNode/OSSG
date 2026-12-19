@@ -15,6 +15,7 @@ import type { CasePreview } from "@/ossg/domain/cases";
 import {
   FORMAT_OF_PROPERTY,
   MAX_CLEARANCE_PLANS,
+  mayAmendApproved,
   missingForApproval,
   type ClearanceDetail,
   type ClearanceFileKind,
@@ -179,6 +180,15 @@ export async function asked(propertyType: PropertyType) {
           .map((s) => s.label ?? "")
       : [],
   };
+}
+
+/** What each property type's plan number asks the officer for. */
+export async function askedAll(): Promise<Record<PropertyType, string[]>> {
+  const [plot, apartment] = await Promise.all([
+    asked("PLOT"),
+    asked("APARTMENT"),
+  ]);
+  return { PLOT: plot.asks, APARTMENT: apartment.asks };
 }
 
 /** What adding this plan would give, without saving it. */
@@ -363,6 +373,7 @@ export async function clearanceDetail(
         areaName: await pathOf(found.stateId!, plan.areaId),
         pillarLabels: plan.pillarLabels,
         planNumber: plan.planNumber,
+        nameOnPlan: plan.nameOnPlan,
         allKnown: plan.allKnown,
         linked: plan.surfboardPlanId !== null,
         onMap: parcelOnMap(plan.crs as CrsCode, corners, plan.pillarLabels),
@@ -398,6 +409,7 @@ export async function clearanceDetail(
           plans: plans.map((p) => ({
             position: p.position,
             kinds: p.files.map((f) => f.kind),
+            nameOnPlan: p.nameOnPlan,
           })),
         })
       : [],
@@ -407,6 +419,10 @@ export async function clearanceDetail(
         !draft &&
         !!actor &&
         (found.createdById === actor.id || actor.isSuperAdmin),
+      amend:
+        !draft && !!actor && mayAmendApproved(actor)
+          ? { asks: await askedAll() }
+          : null,
     },
   };
 }

@@ -28,6 +28,12 @@ vi.mock(
   async () =>
     (await import("@/ossg/server/__tests__/fakeSurfboard")).receiptsModule
 );
+/** A test drawing carries its name as a line "NAME: ..."; any other cannot be read. */
+vi.mock("@/ossg/server/services/planName", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/ossg/server/services/planName")>()),
+  readTitleBlock: async (pdf: Buffer) =>
+    (await import("@/ossg/server/__tests__/fakeSurfboard")).titleBlockOf(pdf),
+}));
 const mails = vi.hoisted(() => [] as { subject: string; text: string }[]);
 vi.mock("@/ossg/host/mail", () => ({
   sendMail: async (mail: { subject: string; text: string }) => {
@@ -113,7 +119,7 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
         northing: n,
         pillarNumber: `OLD${i}`,
       })),
-      pdfFiles: [],
+      pdfFiles: [`${name}.pdf`],
       cadFiles: [],
       ward: null,
       lcda: null,
@@ -591,6 +597,170 @@ describe.skipIf(!url)("OSSG Clearance through Surfboard", () => {
       version: after.version,
     });
     expect(done.finished).toBe(true);
+  });
+
+  it("reads each plan's name from its PDF when the Clearance Officer approves, and asks for it when the PDF cannot be read", async () => {
+    const amendment = await import("@/ossg/server/services/clearanceAmend");
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    let view = await detail(id);
+    await review.approveApplication(charting, id, { version: view.version });
+    view = await detail(id);
+
+    // The PDF cannot be read: the application waits for the name.
+    fake.unreadablePdfs = true;
+    expect((await review.reviewDetail(clearing, id)).can.name).toBe(true);
+    expect((await review.reviewDetail(charting, id)).can.name).toBe(false);
+    await expect(
+      review.approveApplication(clearing, id, { version: view.version })
+    ).rejects.toThrow("needs the name on the plan");
+    const planId = (await detail(id)).plans[0].id;
+    await expect(
+      amendment.setPlanName(charting, id, planId, "Typed Name")
+    ).rejects.toThrow();
+    await amendment.setPlanName(clearing, id, planId, "Typed Name");
+
+    const done = await review.approveApplication(clearing, id, {
+      version: (await detail(id)).version,
+    });
+    expect(done.finished).toBe(true);
+    expect((await detail(id)).plans[0].nameOnPlan).toBe("Typed Name");
+  });
+
+  it("reads the name from the surveyor's PDF at approval", async () => {
+    const a = await makePlan("AP/1", 540000);
+    const { id } = await submit([a]);
+    const view = await detail(id);
+    await review.approveApplication(charting, id, { version: view.version });
+    await review.approveApplication(clearing, id, {
+      version: (await detail(id)).version,
+    });
+    expect((await detail(id)).plans[0].nameOnPlan).toBe("Ada Owner");
+  });
+
+  describe("changing an approved application's plan", () => {
+    let amendment: typeof import("@/ossg/server/services/clearanceAmend");
+    beforeAll(async () => {
+      amendment = await import("@/ossg/server/services/clearanceAmend");
+    });
+
+    async function approved() {
+      const a = await makePlan("AP/1", 540000);
+      const { id } = await submit([a]);
+      await review.approveApplication(charting, id, {
+        version: (await detail(id)).version,
+      });
+      await review.approveApplication(clearing, id, {
+        version: (await detail(id)).version,
+      });
+      return { id, surfboardPlanId: a };
+    }
+
+    const change = async (id: string, extra: Record<string, unknown> = {}) => ({
+      version: (await detail(id)).version,
+      propertyType: "PLOT" as const,
+      values: { "Block Number": "3", "Plot Number": "1" },
+      nameOnPlan: "Ada Owner",
+      ...extra,
+    });
+
+    it("writes the new plan number to Surfboard, offers the Result sheet, and keeps the surveyor's own number on record", async () => {
+      const { id, surfboardPlanId } = await approved();
+      const view = await review.reviewDetail(clearing, id);
+      const planId = view.plans[0].id;
+      expect(view.can.amend?.asks.APARTMENT).toEqual([
+        "Floor Number",
+        "Unit Number",
+      ]);
+      expect(view.resultUrl).toContain(`/result/${id}?t=`);
+      // Only an officer who may change it is offered the way to.
+      const charted = await review.reviewDetail(charting, id);
+      expect(charted.can.amend).toBeNull();
+      expect(charted.resultUrl).toBeNull();
+      await expect(
+        amendment.amendPlan(charting, id, planId, await change(id))
+      ).rejects.toThrow();
+
+      const before = view.plans[0].planNumber;
+      await amendment.amendPlan(
+        clearing,
+        id,
+        planId,
+        await change(id, {
+          propertyType: "APARTMENT",
+          values: { "Floor Number": "2", "Unit Number": "5" },
+          nameOnPlan: "Corrected Name",
+        })
+      );
+      const after = (await detail(id)).plans[0];
+      expect(before).toBe("ZL/D/SN/WE/1/3/1");
+      expect(after.planNumber).toBe("ZL/D/SN/WE/1/2/5");
+      expect(after.nameOnPlan).toBe("Corrected Name");
+      expect(after.originalPlanNumber).toBe("AP/1");
+      expect(fake.plans.get(surfboardPlanId)?.planNumber).toBe(
+        "ZL/D/SN/WE/1/2/5"
+      );
+      // The Result sheet shows what was saved.
+      const sheet = await resultSheets.resultSheetOf(id);
+      expect(sheet.plans[0]).toMatchObject({
+        planNumber: "ZL/D/SN/WE/1/2/5",
+        nameOnPlan: "Corrected Name",
+      });
+    });
+
+    it("saves nothing when Surfboard refuses the new number", async () => {
+      const { id, surfboardPlanId } = await approved();
+      const planId = (await detail(id)).plans[0].id;
+      const before = await detail(id);
+
+      fake.failNext = "completeHold";
+      await expect(
+        amendment.amendPlan(
+          clearing,
+          id,
+          planId,
+          await change(id, {
+            propertyType: "APARTMENT",
+            values: { "Floor Number": "2", "Unit Number": "5" },
+          })
+        )
+      ).rejects.toThrow();
+
+      const after = await detail(id);
+      expect(after.plans[0].planNumber).toBe(before.plans[0].planNumber);
+      expect(after.version).toBe(before.version);
+      expect(fake.plans.get(surfboardPlanId)?.planNumber).toBe(
+        before.plans[0].planNumber
+      );
+    });
+
+    it("stops writing the pillar numbers to Surfboard once the coordinates change", async () => {
+      const { id, surfboardPlanId } = await approved();
+      const planId = (await detail(id)).plans[0].id;
+      const labels = (await detail(id)).plans[0].pillarLabels;
+      await amendment.amendPlan(
+        clearing,
+        id,
+        planId,
+        await change(id, {
+          crs: "EPSG:26331",
+          coordinates:
+            "easting,northing\n540000,720000\n540020,720000\n540020,720030\n540010,720040\n540000,720030",
+        })
+      );
+      const after = (await detail(id)).plans[0];
+      expect(after.corners).toHaveLength(5);
+      expect(after.pillarLabels.slice(0, 3)).toEqual(labels.slice(0, 3));
+      const stored = await prisma.ossgClearancePlan.findUniqueOrThrow({
+        where: { id: planId },
+      });
+      expect(stored.snapshot).toMatchObject({ fromPillars: false });
+      // Surfboard still holds the four numbers the surveyor's plan had.
+      const pillars = fake.plans.get(surfboardPlanId)?.pillars as {
+        pillarNumber: string;
+      }[];
+      expect(pillars.map((p) => p.pillarNumber)).toEqual(labels);
+    });
   });
 
   describe("link-back of a direct Clearance", () => {

@@ -132,6 +132,8 @@ export type ApplicationPlanView = {
   originalPlanNumber: string;
   /** The official number, once approved. */
   planNumber: string | null;
+  /** The name on the plan's PDF; empty until read or typed. */
+  nameOnPlan: string;
   pillarLabels: string[];
   ring: LonLat[];
   onImagery: LonLat[];
@@ -175,7 +177,13 @@ export type ApplicationDetail = {
     refusal: string | null;
     query: boolean;
     close: boolean;
+    /** Officer: may change an approved plan, and what its plan number asks for. */
+    amend: { asks: Record<PropertyType, string[]> } | null;
+    /** Officer: may type the name on a plan before the application is decided. */
+    name: boolean;
   };
+  /** Officers: the Result sheet of an approved application (opens ready to print). */
+  resultUrl: string | null;
 };
 
 /** The status a Clearance shows on the map and in queues. */

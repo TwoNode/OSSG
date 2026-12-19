@@ -43,6 +43,11 @@ by `source` (`DIRECT` or `SURFBOARD`). Every read of the direct route filters on
    pending"). Completing gives every pillar number and plan number and the
    Clearance Number in one `numberingTransaction`, or none. Where a corner
    matches several pillars the officer is shown the choices (`picks`).
+   **The name on each plan** is read from the first PDF of the plan the surveyor
+   submitted (fetched from Surfboard) just before the Clearance Officer's
+   approval; one that cannot be read leaves the approval refused until the officer
+   types it in the plan's **Name on plan N** box. It is shown with the plan and
+   printed on the Result sheet.
 5. **Written back.** Inside the approval transaction OSSG calls Surfboard's
    `complete` once for all the plans; if Surfboard refuses (a number is already
    taken) nothing is saved here and the officer can try again. The plan's number
@@ -53,6 +58,19 @@ by `source` (`DIRECT` or `SURFBOARD`). Every read of the direct route filters on
    **Download the Result sheet** button (the same sheet as the direct route; see
    [`clearance.md`](clearance.md), "By email"), and the
    application's page in Surfboard shows both.
+
+## After approval
+
+The Clearance Officer's page for an approved application has a **Result sheet**
+button (the sheet opens ready to print) and **Change this plan** on each plan:
+name, property type and values, coordinates, with the plan number kept as a
+counter and pillar numbers kept by position ([`clearance.md`](clearance.md),
+"Changing an approved plan"). Saving writes every plan's current official number
+to Surfboard through the same `complete` call as approval, inside the
+transaction, so a refusal saves nothing. This relies on Surfboard accepting a
+second `complete` for an application that is already complete, with new numbers;
+that has been tested here against a stand-in only, so confirm it on Surfboard's
+side before using the change on a live application.
 
 ## Queries
 

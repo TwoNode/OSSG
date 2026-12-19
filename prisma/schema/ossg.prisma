@@ -549,6 +549,9 @@ model OssgClearancePlan {
   areaSqm      Float
   areaId       String
   area         OssgAdminArea @relation(fields: [areaId], references: [id])
+  /// The name on the plan's PDF, read from it and written as it stands there.
+  /// Empty until read or typed; every plan needs one before it is approved.
+  nameOnPlan   String        @default("")
   /// Given at approval, one for each corner.
   pillarLabels String[]
   planNumber   String?

@@ -52,6 +52,7 @@ export async function resultSheetOf(id: string): Promise<ResultSheetData> {
       areaName: p.areaName,
       pillarLabels: p.pillarLabels,
       planNumber: p.planNumber,
+      nameOnPlan: p.nameOnPlan,
       onImagery: p.onImagery,
     })),
   };
