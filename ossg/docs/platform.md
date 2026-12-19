@@ -76,7 +76,7 @@ Admin creates them; there is no self-registration. A new officer is emailed a
 link to set a password, valid for 72 hours, and can be sent another.
 
 One officer may hold several roles: Clearance Charting Officer, Clearance
-Officer, Zonal Officer, Examination Officer, Revocation Officer 1 and 2,
+Officer, Zonal Officer, Zonal Survey Officer (ZSO), Examination Officer, Revocation Officer 1 and 2,
 Director Cadastral, Surveyor General. Super Admin is a separate switch. A
 Clearance Officer may also be allowed the direct route (approval without
 charting).
@@ -209,18 +209,19 @@ search box (`?q=` in the address) that keeps the messages whose title or text
 holds the words typed, in any letter case; the bell still counts every unread
 one.
 
-| When                                          | Who is told                        |
-| :-------------------------------------------- | :--------------------------------- |
-| An officer is added with roles                | That officer                       |
-| An officer is added                           | The other Super Admins             |
-| Roles, Super Admin or the direct route change | That officer                       |
-| Areas are given or taken away                 | That officer                       |
-| A setting is saved                            | The other Super Admins             |
-| A plan is sent to examination                 | The area's examiner                |
-| A plan is approved at examination             | The Surveyor General               |
-| A plan is returned                            | Whoever it goes back to            |
-| A plan is signed                              | Its Zonal and Examination Officers |
-| Nobody can take a plan at the next stage      | The Super Admins                   |
+| When                                          | Who is told                             |
+| :-------------------------------------------- | :-------------------------------------- |
+| An officer is added with roles                | That officer                            |
+| An officer is added                           | The other Super Admins                  |
+| Roles, Super Admin or the direct route change | That officer                            |
+| Areas are given or taken away                 | That officer                            |
+| A setting is saved                            | The other Super Admins                  |
+| A plan is sent to the ZSO                     | The area's ZSO                          |
+| A plan is approved by the ZSO                 | The area's examiner                     |
+| A plan is approved at examination             | The Surveyor General                    |
+| A plan is returned                            | Whoever it goes back to                 |
+| A plan is signed                              | Its Zonal, ZSO and Examination Officers |
+| Nobody can take a plan at the next stage      | The Super Admins                        |
 
 The person who adds an officer sees a short message on the page (a toast that
 goes by itself after six seconds, in green when the email went and amber when it

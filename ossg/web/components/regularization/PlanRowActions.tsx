@@ -22,6 +22,7 @@ import { sentText } from "@/ossg/web/components/regularization/sendText";
 import { VerificationResult } from "@/ossg/web/components/regularization/VerificationResult";
 
 const TARGETS: Record<string, string> = {
+  ZSO: "the Zonal Survey Officer",
   EXAMINATION: "the Examination Officer",
   REVOCATION_2: "Revocation Officer 2",
   DIRECTOR_CADASTRAL: "the Director Cadastral",

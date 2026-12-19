@@ -1,18 +1,24 @@
 # Regularization (phase 2)
 
-A Zonal Officer prepares a plan, an Examination Officer checks it and the
-Surveyor General signs it. No fee, and Surfboard plays no part.
+A Zonal Officer prepares a plan, the Zonal Survey Officer (ZSO) and then the
+Examination Officer check it, and the Surveyor General signs it. No fee, and
+Surfboard plays no part.
 
 ## Stages
 
-| Stage                    | Who                              | May do                                                                                     |
-| :----------------------- | :------------------------------- | :----------------------------------------------------------------------------------------- |
-| With Zonal Officer       | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, type the name if it was not read, submit |
-| With Examination Officer | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment                                      |
-| With Surveyor General    | Surveyor General                 | Sign, or return to either earlier stage                                                    |
-| Signed                   | nobody                           | The signed file is downloaded and checked by its QR code                                   |
+| Stage                     | Who                              | May do                                                                                      |
+| :------------------------ | :------------------------------- | :------------------------------------------------------------------------------------------ |
+| With Zonal Officer        | Zonal Officer of the plan's area | Enter and change coordinates, upload CAD and PDF, type the name if it was not read, submit  |
+| With Zonal Survey Officer | ZSO of the plan's area           | Replace CAD or PDF, approve, or return with a comment (the same as the Examination Officer) |
+| With Examination Officer  | Examination Officer of the area  | Replace CAD or PDF, approve, or return with a comment                                       |
+| With Surveyor General     | Surveyor General                 | Sign, or return to either earlier stage                                                     |
+| Signed                    | nobody                           | The signed file is downloaded and checked by its QR code                                    |
 
-A plan returned to the Zonal Officer passes examination again.
+A plan returned to the Zonal Officer passes the ZSO and the Examination Officer
+again. The ZSO is a role with area coverage like the Zonal Officer's: the Super
+Admin gives each ZSO their areas on the officer's screen, and a plan waits for the
+ZSO of its area. Plans already with the Examination Officer when the ZSO was added
+stay there.
 
 ## Rules
 
@@ -108,9 +114,11 @@ checked again.
 
 ## Approving and returning
 
-- The Examination Officer approves or returns. Approving checks the drawing again,
-  so a replaced file that fails cannot go on.
-- The Surveyor General returns to the Zonal Officer or to the Examination Officer.
+- The ZSO and the Examination Officer approve or return. Approving checks the
+  drawing again, so a replaced file that fails cannot go on. Each may return a plan
+  one step: the ZSO to the Zonal Officer, the Examination Officer to the ZSO.
+- The Surveyor General returns to the Zonal Officer, the ZSO or the Examination
+  Officer.
 - A return needs a comment. The plan is marked "Returned", comes first in the
   queue of whoever holds it, and they are told.
 - The Super Admin keeps a list of saved comments (Settings); an officer picks from
