@@ -19,6 +19,14 @@ A plan returned to the Zonal Officer passes examination again.
 - **Area.** The boundary layer decides: the area with the largest overlap, then
   the lowest id. The officer responsible is the one assigned to the narrowest
   area around it (ward, then LCDA, LGA, state). Nobody else may act on it.
+- **Repeated corners** are left out, not refused. A line with the same easting
+  and northing as the corner before it (a closing point typed twice is the usual
+  case) is dropped when the coordinates are read, and "Check coordinates" tells the
+  officer which lines were left out. Saving reads the same corners, so what the
+  officer sees is what is saved. A single closing point equal to the first is
+  how a ring is normally closed and is not mentioned. A point that comes back
+  later in the list, not next to itself, is still a shape problem and is refused as
+  crossing sides. The same reading serves the Clearance Officer's plans.
 - **Numbers** are given when the plan is created, inside one transaction with it.
   Changing the shape later keeps matching pillar numbers, numbers new corners and
   frees unused ones. The plan number stays, even if the area changes.
